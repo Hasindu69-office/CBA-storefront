@@ -2,6 +2,7 @@
 
 import { getProductReviews, type ProductDetailResponse, type ProductReview, type ProductReviewsResponse } from "@lib/data/product-detail"
 import { useRef, useState, useTransition } from "react"
+import { STORE_TIME_ZONE } from "@lib/util/store-time"
 
 type Sort = "recent" | "highest" | "lowest"
 
@@ -65,7 +66,7 @@ export default function ProductReviews({ productId, initial, yourReviewId }: { p
       <div className="divide-y">{reviews.map((review)=><article key={review.id} className="py-5">
         <div className="flex flex-wrap items-center gap-2"><Stars rating={review.rating}/><span className="font-bold">{review.rating.toFixed(1)}</span>{review.id === yourReviewId && <span className="rounded bg-orange-50 px-2 py-1 text-xs font-semibold text-[#d94e0b]">Your review</span>}{review.verified_purchase && <span className="rounded bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">Verified purchase</span>}</div>
         {review.title && <h3 className="mt-3 font-bold">{review.title}</h3>}<p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-700">{review.content}</p>
-        <p className="mt-3 text-xs text-gray-500">{review.customer_display_name ?? "Customer"}{review.created_at ? ` · ${new Date(review.created_at).toLocaleDateString()}` : ""}</p>
+        <p className="mt-3 text-xs text-gray-500">{review.customer_display_name ?? "Customer"}{review.created_at ? ` · ${new Date(review.created_at).toLocaleDateString("en-US", { timeZone: STORE_TIME_ZONE })}` : ""}</p>
       </article>)}</div>
       {!reviews.length && !pending && <p className="py-8 text-sm text-gray-600">No reviews match these filters.</p>}
       {reviews.length < count && <button disabled={pending} onClick={()=>load(false)} className="mt-5 rounded-md border px-5 py-2.5 font-semibold disabled:opacity-50">{pending ? "Loading…" : "Load more"}</button>}

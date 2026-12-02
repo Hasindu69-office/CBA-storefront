@@ -3,6 +3,7 @@ import { getAuthHeaders } from "@lib/data/cookies"
 import { mapAuthoritativeTotals } from "@lib/util/cart-totals"
 import { resolveFulfillmentMode } from "@lib/util/fulfillment-plan"
 import { convertToLocale } from "@lib/util/money"
+import { STORE_TIME_ZONE } from "@lib/util/store-time"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import OnboardingCta from "@modules/order/components/onboarding-cta"
@@ -111,9 +112,11 @@ function formatOrderDate(value?: string | Date | null) {
     month: "short",
     day: "numeric",
     year: "numeric",
+    timeZone: STORE_TIME_ZONE,
   })}  •  ${date.toLocaleTimeString("en-US", {
     hour: "numeric",
     minute: "2-digit",
+    timeZone: STORE_TIME_ZONE,
   })}`
 }
 

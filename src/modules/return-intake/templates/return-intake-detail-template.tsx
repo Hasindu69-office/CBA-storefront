@@ -19,6 +19,7 @@ import {
   type StagedEvidenceItem,
 } from "@modules/return-intake/lib/evidence"
 import type { CbaReturnIntakeDetail } from "types/return-intake"
+import { STORE_TIME_ZONE } from "@lib/util/store-time"
 
 type Props = {
   initialRequest: CbaReturnIntakeDetail
@@ -280,7 +281,7 @@ export default function ReturnIntakeDetailTemplate({ initialRequest }: Props) {
                 className="text-[13px] text-[#5d6470]"
               >
                 {event.created_at
-                  ? new Date(event.created_at).toLocaleString()
+                  ? new Date(event.created_at).toLocaleString("en-US", { timeZone: STORE_TIME_ZONE })
                   : ""}{" "}
                 — {event.message ?? event.event_type}
               </li>

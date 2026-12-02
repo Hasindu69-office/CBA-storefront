@@ -31,6 +31,7 @@ import type { FeaturedProductCard } from "@lib/data/featured-products"
 import { subscribeToNewsletter } from "@lib/data/newsletter"
 import { normalizeEmail, validateEmail } from "@lib/util/storefront-form-validation"
 import { convertToLocale } from "@lib/util/money"
+import { STORE_TIME_ZONE } from "@lib/util/store-time"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Thumbnail from "@modules/products/components/thumbnail"
 
@@ -106,6 +107,7 @@ const Overview = ({ dashboard, recommendedProducts }: OverviewProps) => {
               day: "2-digit",
               month: "long",
               year: "numeric",
+              timeZone: STORE_TIME_ZONE,
             }).format(new Date())}
           </time>
         </div>
@@ -547,6 +549,7 @@ function formatDate(value?: string | null) {
     day: "2-digit",
     month: "short",
     year: "numeric",
+    timeZone: STORE_TIME_ZONE,
   }).format(date)
 }
 

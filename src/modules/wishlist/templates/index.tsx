@@ -10,6 +10,7 @@ import {
 } from "@lib/data/wishlist"
 import { notify } from "@lib/notifications"
 import { convertToLocale } from "@lib/util/money"
+import { STORE_TIME_ZONE } from "@lib/util/store-time"
 import { openSideCart } from "@lib/util/side-cart-event"
 import { notifyWishlistCountUpdated } from "@lib/util/wishlist-count-event"
 import {
@@ -568,6 +569,7 @@ function formatDate(value: string) {
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone: STORE_TIME_ZONE,
   }).format(date)
 }
 
