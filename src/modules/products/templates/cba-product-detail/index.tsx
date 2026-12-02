@@ -31,6 +31,7 @@ import { kokoInstallmentCardLabelFromAmount } from "@lib/util/koko-installments"
 import { convertToLocale } from "@lib/util/money"
 import { normalizeEmail, validateEmail } from "@lib/util/storefront-form-validation"
 import { openSideCart } from "@lib/util/side-cart-event"
+import { STORE_TIME_ZONE } from "@lib/util/store-time"
 import { finiteVariantQuantity, maxQuantityForVariant } from "@lib/util/cart-quantity"
 import {
   buildSingleProductParams,
@@ -1725,6 +1726,7 @@ function formatReviewDate(value: string) {
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone: STORE_TIME_ZONE,
   }).format(date)
 }
 

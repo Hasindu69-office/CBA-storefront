@@ -3,6 +3,7 @@ import { Container, Heading, Text } from "@medusajs/ui"
 import { isStripeLike, paymentInfoMap } from "@lib/constants"
 import Divider from "@modules/common/components/divider"
 import { convertToLocale } from "@lib/util/money"
+import { STORE_TIME_ZONE } from "@lib/util/store-time"
 import { HttpTypes } from "@medusajs/types"
 
 type PaymentDetailsProps = {
@@ -47,7 +48,7 @@ const PaymentDetails = ({ order }: PaymentDetailsProps) => {
                         currency_code: order.currency_code,
                       })} paid at ${new Date(
                         payment.created_at ?? ""
-                      ).toLocaleString()}`}
+                      ).toLocaleString("en-US", { timeZone: STORE_TIME_ZONE })}`}
                 </Text>
               </div>
             </div>

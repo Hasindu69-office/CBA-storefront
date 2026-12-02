@@ -1,3 +1,4 @@
+import { STORE_TIME_ZONE } from "@lib/util/store-time"
 import {
   normalizeEmail,
   normalizeText,
@@ -37,6 +38,7 @@ export function formatTrackingDate(value?: string | null) {
   return date.toLocaleString("en-LK", {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: STORE_TIME_ZONE,
   })
 }
 

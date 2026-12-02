@@ -10,6 +10,7 @@ import {
 } from "@lib/data/support"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import type { SupportTicketDetail } from "@modules/support/lib/types"
+import { STORE_TIME_ZONE } from "@lib/util/store-time"
 
 type Props = {
   initialTicket: SupportTicketDetail
@@ -162,7 +163,7 @@ export default function SupportTicketDetail({ initialTicket }: Props) {
                 </p>
                 {message.created_at && (
                   <time className="text-[12px] text-[#8a919c]">
-                    {new Date(message.created_at).toLocaleString()}
+                    {new Date(message.created_at).toLocaleString("en-US", { timeZone: STORE_TIME_ZONE })}
                   </time>
                 )}
               </div>
