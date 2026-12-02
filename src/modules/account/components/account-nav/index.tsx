@@ -2,7 +2,6 @@
 
 import { clx } from "@medusajs/ui"
 import {
-  ArrowRightOnRectangle,
   ChatBubbleLeftRight,
   CodeCompare,
   CubeSolid,
@@ -19,7 +18,6 @@ import { useParams, usePathname } from "next/navigation"
 import Package from "@modules/common/icons/package"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { HttpTypes } from "@medusajs/types"
-import { signout } from "@lib/data/customer"
 import { getStoreCountryCode, stripCountryCodeFromPath } from "@lib/util/routes"
 import type { ComponentType, ReactNode } from "react"
 
@@ -99,11 +97,6 @@ const AccountNav = ({
   customer: HttpTypes.StoreCustomer | null
 }) => {
   const route = usePathname()
-  const { countryCode } = useParams() as { countryCode: string }
-
-  const handleLogout = async () => {
-    await signout(countryCode)
-  }
 
   return (
     <div className="contents small:block small:h-full">
@@ -132,15 +125,6 @@ const AccountNav = ({
                 {link.shortLabel ?? link.label}
               </MobileAccountNavLink>
             ))}
-            <button
-              type="button"
-              className="flex shrink-0 items-center gap-1.5 rounded-full border border-gray-200 px-3.5 py-2 text-[13px] font-semibold text-gray-600 transition-colors hover:border-gray-300 hover:bg-gray-50 hover:text-gray-950"
-              onClick={handleLogout}
-              data-testid="logout-button"
-            >
-              <ArrowRightOnRectangle className="h-4 w-4" />
-              <span>Log out</span>
-            </button>
           </div>
         </nav>
       </div>
@@ -181,16 +165,6 @@ const AccountNav = ({
               Contact Support
             </span>
           </LocalizedClientLink>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-md border border-transparent px-3 py-2.5 text-left text-small-semi text-gray-600 transition-colors hover:border-gray-100 hover:bg-gray-50 hover:text-gray-950"
-            data-testid="logout-button"
-          >
-            <ArrowRightOnRectangle className="h-5 w-5 text-gray-500" />
-            <span>Log out</span>
-          </button>
         </div>
       </aside>
     </div>

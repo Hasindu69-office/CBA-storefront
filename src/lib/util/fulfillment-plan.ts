@@ -1,12 +1,50 @@
 import type { HttpTypes } from "@medusajs/types"
 
 export const PICKUP_PROFILE_TYPE = "pickup-only"
+export const FLEXIBLE_PROFILE_TYPE = "delivery-or-pickup"
 export const PICKUP_FULFILLMENT_TYPE = "pickup"
 export const PICKUP_PROVIDER_ID = "manual_manual"
 export const DOMEX_PROVIDER_ID = "cba-domex_standard"
 
+/** Customer-facing notice for store pickup; keep wording in one place. */
+export const PICKUP_NEXT_DAY_NOTICE =
+  "Store pickup orders are available for collection from the next day, not on the same day the order is placed."
+export const PICKUP_NEXT_DAY_SHORT = "Available for collection from the next day"
+
+const PICKUP_METHOD_NAME = /pickup|pick-up|collection/i
+
+/** True when a shipping-method name denotes store pickup (order projections only expose names). */
+export function isPickupMethodName(name?: string | null) {
+  return PICKUP_METHOD_NAME.test(name ?? "")
+}
+
+/** What a concrete shipping option is. */
 export type FulfillmentKind = "delivery" | "pickup"
-export type FulfillmentMode = "delivery-only" | "pickup-only" | "mixed"
+/** How the products of one shipping profile may be fulfilled. */
+export type ProfileKind = FulfillmentKind | "flexible"
+/**
+ * "flexible" is the pre-selection state of a cart whose only undecided
+ * fulfillment groups are delivery-or-pickup groups.
+ */
+export type FulfillmentMode =
+  | "delivery-only"
+  | "pickup-only"
+  | "mixed"
+  | "flexible"
+
+/** Option kinds each profile kind may be fulfilled with. Extend here only. */
+const ALLOWED_OPTION_KINDS: Record<ProfileKind, readonly FulfillmentKind[]> = {
+  delivery: ["delivery"],
+  pickup: ["pickup"],
+  flexible: ["delivery", "pickup"],
+}
+
+export function profileKindFor(type: unknown): ProfileKind {
+  const normalized = typeof type === "string" ? type.trim().toLowerCase() : ""
+  if (normalized === PICKUP_PROFILE_TYPE) return "pickup"
+  if (normalized === FLEXIBLE_PROFILE_TYPE) return "flexible"
+  return "delivery"
+}
 
 export type FulfillmentLocationAddress = {
   address_1?: string | null
@@ -49,11 +87,14 @@ export type CbaShippingOption = HttpTypes.StoreCartShippingOption & {
 export type FulfillmentPlanGroup = {
   profileId: string
   profileType: string
-  kind: FulfillmentKind
+  /** Fulfillment kind of the profile: delivery, pickup or flexible (customer chooses). */
+  kind: ProfileKind
   items: CbaCartLineItem[]
   options: CbaShippingOption[]
   eligibleOptions: CbaShippingOption[]
   selectedOption: CbaShippingOption | null
+  /** Kind of the selected option, or null while nothing is selected. */
+  selectedKind: FulfillmentKind | null
   configurationError: string | null
 }
 
@@ -82,21 +123,38 @@ type FulfillmentLine = {
  * option is self collection, not free delivery.
  */
 export function deriveFulfillmentModeFromItems(
-  items?: readonly unknown[] | null
+  items?: readonly unknown[] | null,
+  shippingMethods?: Array<{ name?: string | null }> | null
 ): FulfillmentMode {
   let hasPickup = false
   let hasDelivery = false
+  let hasFlexible = false
 
   for (const rawItem of items ?? []) {
     const item = rawItem as FulfillmentLine
     if (item.requires_shipping === false) continue
     const profile =
       item.variant?.product?.shipping_profile ?? item.product?.shipping_profile
-    if (profile?.type === PICKUP_PROFILE_TYPE) {
+    const kind = profileKindFor(profile?.type)
+    if (kind === "pickup") {
       hasPickup = true
+    } else if (kind === "flexible") {
+      hasFlexible = true
     } else {
       hasDelivery = true
     }
+  }
+
+  if (hasFlexible) {
+    // Only the chosen method tells whether a flexible group is delivery or pickup.
+    const hasSelectedMethod = (shippingMethods ?? []).some((method) =>
+      Boolean(method.name)
+    )
+    if (hasSelectedMethod) {
+      return deriveFulfillmentModeFromMethodNames(shippingMethods)
+    }
+    // Undecided flexible products are treated as delivery until a method is chosen.
+    hasDelivery = true
   }
 
   return hasPickup && hasDelivery
@@ -111,11 +169,9 @@ export function deriveFulfillmentModeFromMethodNames(
   methods?: Array<{ name?: string | null }> | null
 ): FulfillmentMode {
   const selected = (methods ?? []).filter((method) => Boolean(method.name))
-  const hasPickup = selected.some((method) =>
-    /pickup|pick-up|collection/i.test(method.name ?? "")
-  )
+  const hasPickup = selected.some((method) => isPickupMethodName(method.name))
   const hasDelivery = selected.some(
-    (method) => !/pickup|pick-up|collection/i.test(method.name ?? "")
+    (method) => !isPickupMethodName(method.name)
   )
   return hasPickup && hasDelivery
     ? "mixed"
@@ -138,7 +194,7 @@ export function resolveFulfillmentMode({
     )
   })
   return hasProfileData
-    ? deriveFulfillmentModeFromItems(items)
+    ? deriveFulfillmentModeFromItems(items, shippingMethods)
     : deriveFulfillmentModeFromMethodNames(shippingMethods)
 }
 
@@ -154,7 +210,7 @@ export function buildFulfillmentPlan(
   )
   const groupedItems = new Map<
     string,
-    { profileType: string; kind: FulfillmentKind; items: CbaCartLineItem[] }
+    { profileType: string; kind: ProfileKind; items: CbaCartLineItem[] }
   >()
 
   for (const item of (cart.items ?? []) as CbaCartLineItem[]) {
@@ -168,7 +224,7 @@ export function buildFulfillmentPlan(
     } else {
       groupedItems.set(profile.id, {
         profileType,
-        kind: profileType === PICKUP_PROFILE_TYPE ? "pickup" : "delivery",
+        kind: profileKindFor(profileType),
         items: [item],
       })
     }
@@ -176,15 +232,26 @@ export function buildFulfillmentPlan(
 
   const groups = Array.from(groupedItems.entries()).map(
     ([profileId, group]): FulfillmentPlanGroup => {
-      const options = optionList.filter(
-        (option) =>
-          option.shipping_profile_id === profileId &&
-          optionMatchesKind(option, group.kind)
-      )
+      const allowedKinds = ALLOWED_OPTION_KINDS[group.kind]
+      const options = optionList
+        .filter((option) => {
+          const kind = optionKindFor(option)
+          return (
+            option.shipping_profile_id === profileId &&
+            kind !== null &&
+            allowedKinds.includes(kind)
+          )
+        })
+        // Delivery first, then pickup (stable within each kind).
+        .sort(
+          (a, b) =>
+            Number(optionKindFor(a) === "pickup") -
+            Number(optionKindFor(b) === "pickup")
+        )
       const eligibleOptions = options.filter(
         (option) =>
           !option.insufficient_inventory &&
-          (group.kind !== "pickup" ||
+          (optionKindFor(option) !== "pickup" ||
             hasCompletePickupAddress(pickupAddress(option)))
       )
       const selectedOption =
@@ -198,6 +265,7 @@ export function buildFulfillmentPlan(
         options,
         eligibleOptions,
         selectedOption,
+        selectedKind: selectedOption ? optionKindFor(selectedOption) : null,
         configurationError: groupConfigurationError(
           group.kind,
           options,
@@ -207,16 +275,8 @@ export function buildFulfillmentPlan(
     }
   )
 
-  const hasPickup = groups.some((group) => group.kind === "pickup")
-  const hasDelivery = groups.some((group) => group.kind === "delivery")
-
   return {
-    mode:
-      hasPickup && hasDelivery
-        ? "mixed"
-        : hasPickup
-        ? "pickup-only"
-        : "delivery-only",
+    mode: planModeFor(groups),
     groups,
     isComplete:
       groups.length > 0 &&
@@ -258,12 +318,35 @@ export function hasCompletePickupAddress(
   )
 }
 
-function optionMatchesKind(option: CbaShippingOption, kind: FulfillmentKind) {
-  const isPickup =
+/** Returns null for options that are not valid customer-facing fulfillment methods. */
+export function optionKindFor(option: CbaShippingOption): FulfillmentKind | null {
+  const isPickupSet =
     option.service_zone?.fulfillment_set?.type === PICKUP_FULFILLMENT_TYPE
-  return kind === "pickup"
-    ? isPickup && option.provider_id === PICKUP_PROVIDER_ID
-    : !isPickup && isEligibleDeliveryOption(option)
+  if (isPickupSet) {
+    return option.provider_id === PICKUP_PROVIDER_ID ? "pickup" : null
+  }
+  return isEligibleDeliveryOption(option) ? "delivery" : null
+}
+
+/**
+ * Effective kind of a group: its profile kind, or for flexible groups the kind
+ * of the selected option (null while undecided).
+ */
+function effectiveKind(group: FulfillmentPlanGroup): FulfillmentKind | null {
+  return group.kind === "flexible" ? group.selectedKind : group.kind
+}
+
+function planModeFor(groups: FulfillmentPlanGroup[]): FulfillmentMode {
+  const kinds = groups.map(effectiveKind)
+  const hasPickup = kinds.includes("pickup")
+  const hasDelivery = kinds.includes("delivery")
+
+  if (hasPickup && hasDelivery) return "mixed"
+  if (hasPickup) return "pickup-only"
+  if (hasDelivery) return "delivery-only"
+  return groups.some((group) => group.kind === "flexible")
+    ? "flexible"
+    : "delivery-only"
 }
 
 export function isTestDeliveryOption(option: CbaShippingOption) {
@@ -281,13 +364,15 @@ function isEligibleDeliveryOption(option: CbaShippingOption) {
 }
 
 function groupConfigurationError(
-  kind: FulfillmentKind,
+  kind: ProfileKind,
   options: CbaShippingOption[],
   eligibleOptions: CbaShippingOption[]
 ) {
   if (!options.length) {
     return kind === "pickup"
       ? "No store pickup location is configured for these items."
+      : kind === "flexible"
+      ? "No home delivery or store pickup option is configured for these items."
       : "No Domex delivery option is configured for these items."
   }
   if (eligibleOptions.length) return null
@@ -296,6 +381,9 @@ function groupConfigurationError(
   }
   if (kind === "pickup") {
     return "The pickup location address is incomplete. Please contact CBA for assistance."
+  }
+  if (kind === "flexible") {
+    return "No eligible delivery or pickup option is currently available."
   }
   return "No eligible delivery option is currently available."
 }

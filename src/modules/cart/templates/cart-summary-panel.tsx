@@ -42,7 +42,10 @@ export default function CartSummaryPanel({
     itemCount,
     automaticPromotionApplied: hasAutomaticPromotions,
     reviewRequired: hasDirtyQuantities,
-    fulfillmentMode: deriveFulfillmentModeFromItems(cart.items),
+    fulfillmentMode: deriveFulfillmentModeFromItems(
+      cart.items,
+      cart.shipping_methods
+    ),
   })
   const discountRow = mapped.rows.find((row) => row.key === "discount")
   const subtotalRow = mapped.rows.find((row) => row.key === "subtotal")
