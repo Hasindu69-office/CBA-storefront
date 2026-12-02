@@ -26,7 +26,7 @@ import {
   UserIcon,
 } from "@modules/layout/components/cba-icons"
 import Image from "next/image"
-import AuthAwareLink from "@modules/account/components/auth-aware-link"
+import AccountHeaderMenu from "@modules/account/components/account-header-menu"
 
 const fallbackNavLinks = [
   { label: "Printers & MFPs", href: "/store" },
@@ -278,8 +278,7 @@ export default async function Nav({
                   variant="mobile"
                 />
 
-                <AuthAwareLink
-                  href="/account"
+                <AccountHeaderMenu
                   authenticated={Boolean(customer)}
                   className="flex min-w-[38px] flex-col items-center gap-0.5 text-black transition-opacity hover:opacity-80 xsmall:min-w-[42px]"
                 >
@@ -301,7 +300,7 @@ export default async function Nav({
                   <span className="max-w-[58px] truncate leading-none">
                     {mobileAccountLabel}
                   </span>
-                </AuthAwareLink>
+                </AccountHeaderMenu>
               </div>
             </div>
 
@@ -337,9 +336,9 @@ export default async function Nav({
                 variant="desktop"
               />
 
-              <AuthAwareLink
-                href="/account"
+              <AccountHeaderMenu
                 authenticated={Boolean(customer)}
+                caret
                 className="flex min-w-0 items-center gap-2.5 hover:opacity-80 transition-opacity"
               >
                 {customer ? (
@@ -373,7 +372,7 @@ export default async function Nav({
                     </div>
                   </>
                 )}
-              </AuthAwareLink>
+              </AccountHeaderMenu>
             </div>
           </div>
         </div>
@@ -442,9 +441,9 @@ export default async function Nav({
                   variant="desktop"
                 />
 
-                <AuthAwareLink
-                  href="/account"
+                <AccountHeaderMenu
                   authenticated={Boolean(customer)}
+                  caret
                   className="flex min-w-0 items-center gap-2.5 transition-opacity hover:opacity-80"
                 >
                   {customer ? (
@@ -478,7 +477,7 @@ export default async function Nav({
                       </div>
                     </>
                   )}
-                </AuthAwareLink>
+                </AccountHeaderMenu>
               </div>
             </div>
           </div>

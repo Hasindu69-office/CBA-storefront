@@ -778,7 +778,10 @@ function FreeShippingStrip({
   cart: HttpTypes.StoreCart
   shippingOptions: StoreCartShippingOption[]
 }) {
-  if (deriveFulfillmentModeFromItems(cart.items) === "pickup-only") {
+  if (
+    deriveFulfillmentModeFromItems(cart.items, cart.shipping_methods) ===
+    "pickup-only"
+  ) {
     return null
   }
   const target = computeFreeShippingTarget(cart, shippingOptions)
@@ -973,7 +976,10 @@ function SideCartSummary({
   const mapped = mapAuthoritativeTotals(cart, {
     itemCount,
     automaticPromotionApplied: hasAutomaticPromotions,
-    fulfillmentMode: deriveFulfillmentModeFromItems(cart.items),
+    fulfillmentMode: deriveFulfillmentModeFromItems(
+      cart.items,
+      cart.shipping_methods
+    ),
   })
   const subtotalRow = mapped.rows.find((row) => row.key === "subtotal")
   const discountRow = mapped.rows.find((row) => row.key === "discount")

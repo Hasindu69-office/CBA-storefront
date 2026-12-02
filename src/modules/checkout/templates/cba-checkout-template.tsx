@@ -83,9 +83,12 @@ import {
 } from "@lib/util/coupon-promotions"
 import {
   buildFulfillmentPlan,
-  deriveFulfillmentModeFromItems,
   formatPickupAddress,
   isTestDeliveryOption,
+  optionKindFor,
+  PICKUP_NEXT_DAY_NOTICE,
+  PICKUP_NEXT_DAY_SHORT,
+  type FulfillmentMode,
   type FulfillmentPlan,
 } from "@lib/util/fulfillment-plan"
 import { linesFromCartLikeItems } from "@lib/analytics/meta-pixel"
@@ -474,6 +477,7 @@ export default function CbaCheckoutTemplate({
               webxpayBranding={webxpayBranding}
               kokoBranding={kokoBranding}
               fulfillmentReady={fulfillmentPlan.isComplete}
+              fulfillmentMode={fulfillmentPlan.mode}
             />
           </div>
         </section>
@@ -1076,6 +1080,8 @@ function DeliveryMethodSelector({
 
   const selectMethod = (profileId: string, methodId: string) => {
     const previous = selectedByProfile[profileId] ?? ""
+    // Re-clicking the active option must not trigger redundant cart mutations.
+    if (previous === methodId) return
     setActionError(null)
     setSelectedByProfile((current) => ({ ...current, [profileId]: methodId }))
     startTransition(async () => {
@@ -1109,6 +1115,11 @@ function DeliveryMethodSelector({
     })
   }
 
+  const hasPickupOnlyGroup = plan.groups.some((group) => group.kind === "pickup")
+  const hasFlexiblePickupSelected = plan.groups.some(
+    (group) => group.kind === "flexible" && group.selectedKind === "pickup"
+  )
+
   return (
     <div
       id="delivery-methods"
@@ -1124,14 +1135,18 @@ function DeliveryMethodSelector({
           plan.mode === "pickup-only"
             ? "Confirm where you will collect your order"
             : plan.mode === "mixed"
-            ? "Your order requires delivery and store pickup"
+            ? hasPickupOnlyGroup
+              ? "Your order requires delivery and store pickup"
+              : "Review how each part of your order will be fulfilled"
+            : plan.mode === "flexible"
+            ? "Choose home delivery or store pickup"
             : "Select your preferred delivery option"
         }
       />
-      {(plan.mode === "pickup-only" || plan.mode === "mixed") && (
+      {hasPickupOnlyGroup && (
         <div className="mt-4 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
           <p className="font-bold">
-            {plan.mode === "mixed"
+            {plan.groups.some((group) => group.kind !== "pickup")
               ? "This order will be fulfilled in two parts."
               : "This order is not eligible for delivery."}
           </p>
@@ -1140,6 +1155,19 @@ function DeliveryMethodSelector({
             location. Collection and transport are the customer&apos;s
             responsibility.
           </p>
+          <p className="mt-1 font-bold">{PICKUP_NEXT_DAY_NOTICE}</p>
+        </div>
+      )}
+      {hasFlexiblePickupSelected && !hasPickupOnlyGroup && (
+        <div
+          role="status"
+          className="mt-4 rounded-md border border-sky-200 bg-sky-50 px-4 py-3 text-[13px] font-medium text-sky-900"
+        >
+          <p>
+            You chose store pickup. Collection and transport are the
+            customer&apos;s responsibility.
+          </p>
+          <p className="mt-1 font-bold">{PICKUP_NEXT_DAY_NOTICE}</p>
         </div>
       )}
       <div className="mt-4 flex flex-col gap-5">
@@ -1147,7 +1175,11 @@ function DeliveryMethodSelector({
           <div key={group.profileId}>
             <div className="mb-3">
               <p className="text-[13px] font-bold text-[#252a33]">
-                {group.kind === "pickup" ? "Store pickup" : "Domex delivery"}
+                {group.kind === "pickup"
+                  ? "Store pickup"
+                  : group.kind === "flexible"
+                  ? "Home delivery or store pickup"
+                  : "Domex delivery"}
               </p>
               <ul className="mt-1 list-inside list-disc text-[12px] text-[#6b7280]">
                 {group.items.map((item) => (
@@ -1160,7 +1192,11 @@ function DeliveryMethodSelector({
             <div
               role="radiogroup"
               aria-label={
-                group.kind === "pickup" ? "Pickup location" : "Delivery method"
+                group.kind === "pickup"
+                  ? "Pickup location"
+                  : group.kind === "flexible"
+                  ? "Delivery or pickup method"
+                  : "Delivery method"
               }
               className="grid grid-cols-1 gap-3 medium:grid-cols-2"
             >
@@ -1170,7 +1206,7 @@ function DeliveryMethodSelector({
                   method.price_type === "flat"
                     ? method.amount ?? 0
                     : calculatedPrices[method.id]
-                const isPickup = group.kind === "pickup"
+                const isPickup = optionKindFor(method) === "pickup"
                 const isFree = !isPickup && Number(price ?? 0) <= 0
                 const isTestDelivery = isTestDeliveryOption(method)
                 const calculationUnavailable =
@@ -1179,8 +1215,7 @@ function DeliveryMethodSelector({
                 const isEligible = group.eligibleOptions.some(
                   (option) => option.id === method.id
                 )
-                const address =
-                  group.kind === "pickup" ? formatPickupAddress(method) : ""
+                const address = isPickup ? formatPickupAddress(method) : ""
 
                 return (
                   <button
@@ -1203,7 +1238,7 @@ function DeliveryMethodSelector({
                   >
                     <Radio checked={checked} />
                     <span className="flex h-9 w-9 items-center justify-center text-[#7b8493]">
-                      {group.kind === "pickup" ? (
+                      {isPickup ? (
                         <MapPin />
                       ) : index === 0 ? (
                         <ShoppingBag />
@@ -1218,7 +1253,7 @@ function DeliveryMethodSelector({
                       <span className="block text-[12px] text-[#6b7280]">
                         {isPickup
                           ? address
-                            ? `${address} · Collection and transport arranged by customer`
+                            ? `${address} · ${PICKUP_NEXT_DAY_SHORT}`
                             : "Pickup address unavailable"
                           : isTestDelivery
                           ? "Test delivery option"
@@ -1706,8 +1741,9 @@ function CheckoutOrderSummary({
   const itemCount =
     cart.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0
   const automaticPromotions = hasAutomaticPromotions(cart.promotions)
+  // Delivery and flexible groups both need an explicit choice before totals are final.
   const requiredDeliveryGroups = fulfillmentPlan.groups.filter(
-    (group) => group.kind === "delivery"
+    (group) => group.kind !== "pickup"
   )
   const shippingSelectionValid =
     requiredDeliveryGroups.length > 0
@@ -1719,7 +1755,7 @@ function CheckoutOrderSummary({
   const mapped = mapAuthoritativeTotals(cart, {
     itemCount,
     automaticPromotionApplied: automaticPromotions,
-    fulfillmentMode: deriveFulfillmentModeFromItems(cart.items),
+    fulfillmentMode: fulfillmentPlan.mode,
     shippingSelectionValid,
   })
   const subtotalRow = mapped.rows.find((row) => row.key === "subtotal")
@@ -1843,6 +1879,8 @@ function CheckoutOrderSummary({
               value={
                 fulfillmentPlan.mode === "pickup-only"
                   ? "Select a pickup location"
+                  : fulfillmentPlan.mode === "flexible"
+                  ? "Select delivery or pickup"
                   : "Select a delivery method"
               }
             />
@@ -1930,6 +1968,7 @@ function CheckoutOrderSummary({
               webxpayBranding={webxpayBranding}
               kokoBranding={kokoBranding}
               fulfillmentReady={fulfillmentPlan.isComplete}
+              fulfillmentMode={fulfillmentPlan.mode}
             />
           </div>
         </div>
@@ -2013,6 +2052,7 @@ function PlaceOrderControl({
   webxpayBranding,
   kokoBranding,
   fulfillmentReady,
+  fulfillmentMode,
 }: {
   cart: HttpTypes.StoreCart
   selectedPaymentMethod: string
@@ -2024,10 +2064,11 @@ function PlaceOrderControl({
   webxpayBranding?: WebxpayCheckoutBranding | null
   kokoBranding?: KokoCheckoutBranding | null
   fulfillmentReady: boolean
+  fulfillmentMode: FulfillmentMode
 }) {
   const activeSession = selectedPaymentSession(cart)
   const totals = mapAuthoritativeTotals(cart, {
-    fulfillmentMode: deriveFulfillmentModeFromItems(cart.items),
+    fulfillmentMode,
     shippingSelectionValid: fulfillmentReady,
   })
   const totalsReady = !totals.states.some((state) =>

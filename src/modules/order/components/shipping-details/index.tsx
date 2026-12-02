@@ -3,7 +3,11 @@ import { HttpTypes } from "@medusajs/types"
 import { Heading, Text } from "@medusajs/ui"
 
 import Divider from "@modules/common/components/divider"
-import { resolveFulfillmentMode } from "@lib/util/fulfillment-plan"
+import {
+  isPickupMethodName,
+  PICKUP_NEXT_DAY_NOTICE,
+  resolveFulfillmentMode,
+} from "@lib/util/fulfillment-plan"
 
 type ShippingDetailsProps = {
   order: HttpTypes.StoreOrder
@@ -15,6 +19,9 @@ const ShippingDetails = ({ order }: ShippingDetailsProps) => {
     shippingMethods: order.shipping_methods,
   })
   const isPickupOnly = fulfillmentMode === "pickup-only"
+  const hasPickupMethod = (order.shipping_methods ?? []).some((method) =>
+    isPickupMethodName(method.name)
+  )
 
   return (
     <div>
@@ -69,7 +76,7 @@ const ShippingDetails = ({ order }: ShippingDetailsProps) => {
           {(order.shipping_methods ?? []).map((method) => (
             <Text key={method.id} className="txt-medium text-ui-fg-subtle">
               {method.name} (
-              {/pickup|pick-up|collection/i.test(method.name ?? "") &&
+              {isPickupMethodName(method.name) &&
               (method.total ?? 0) <= 0
                 ? "Self collection"
                 : convertToLocale({
@@ -81,6 +88,14 @@ const ShippingDetails = ({ order }: ShippingDetailsProps) => {
           ))}
         </div>
       </div>
+      {hasPickupMethod && (
+        <Text
+          className="txt-medium-plus text-ui-fg-base mt-6"
+          data-testid="pickup-next-day-notice"
+        >
+          {PICKUP_NEXT_DAY_NOTICE}
+        </Text>
+      )}
       <Divider className="mt-8" />
     </div>
   )

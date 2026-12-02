@@ -6,6 +6,10 @@ import {
   deriveFulfillmentModeFromItems,
   deriveFulfillmentModeFromMethodNames,
   hasCompletePickupAddress,
+  isPickupMethodName,
+  PICKUP_NEXT_DAY_NOTICE,
+  profileKindFor,
+  resolveFulfillmentMode,
 } from "../fulfillment-plan"
 
 describe("buildFulfillmentPlan", () => {
@@ -117,6 +121,132 @@ describe("fulfillment mode presentation", () => {
       ]),
       "mixed"
     )
+  })
+})
+
+describe("delivery-or-pickup profile", () => {
+  const flexibleLine = () => line("item_flex", "sp_flex", "delivery-or-pickup")
+  const flexDelivery = () =>
+    ({
+      ...deliveryOption(),
+      id: "so_flex_domex",
+      shipping_profile_id: "sp_flex",
+    } as unknown as HttpTypes.StoreCartShippingOption)
+  const flexPickup = () =>
+    ({
+      ...pickupOption(),
+      id: "so_flex_pickup",
+      shipping_profile_id: "sp_flex",
+    } as unknown as HttpTypes.StoreCartShippingOption)
+
+  it("offers delivery first and pickup second in one group, flexible until chosen", () => {
+    const plan = buildFulfillmentPlan(cart([flexibleLine()]), [
+      flexPickup(),
+      flexDelivery(),
+      deliveryOption(),
+      pickupOption(),
+    ])
+
+    assert.equal(plan.groups.length, 1)
+    assert.equal(plan.groups[0].kind, "flexible")
+    assert.deepEqual(
+      plan.groups[0].options.map((option) => option.id),
+      ["so_flex_domex", "so_flex_pickup"]
+    )
+    assert.equal(plan.groups[0].selectedKind, null)
+    assert.equal(plan.mode, "flexible")
+    assert.equal(plan.isComplete, false)
+  })
+
+  it("derives delivery or pickup mode from the selected option", () => {
+    const options = [flexDelivery(), flexPickup()]
+    const delivery = buildFulfillmentPlan(
+      cart([flexibleLine()], ["so_flex_domex"]),
+      options
+    )
+    assert.equal(delivery.mode, "delivery-only")
+    assert.equal(delivery.groups[0].selectedKind, "delivery")
+    assert.equal(delivery.isComplete, true)
+
+    const pickup = buildFulfillmentPlan(
+      cart([flexibleLine()], ["so_flex_pickup"]),
+      options
+    )
+    assert.equal(pickup.mode, "pickup-only")
+    assert.equal(pickup.groups[0].selectedKind, "pickup")
+    assert.equal(pickup.isComplete, true)
+  })
+
+  it("combines flexible pickup with a delivery-only group as mixed", () => {
+    const plan = buildFulfillmentPlan(
+      cart(
+        [line("item_delivery", "sp_delivery", "default"), flexibleLine()],
+        ["so_domex", "so_flex_pickup"]
+      ),
+      [deliveryOption(), flexDelivery(), flexPickup()]
+    )
+    assert.equal(plan.mode, "mixed")
+    assert.equal(plan.isComplete, true)
+  })
+
+  it("disables only the pickup option when its address is incomplete", () => {
+    const pickup = flexPickup() as any
+    pickup.service_zone.fulfillment_set.location.address.postal_code = ""
+    const plan = buildFulfillmentPlan(cart([flexibleLine()]), [
+      flexDelivery(),
+      pickup,
+    ])
+    assert.deepEqual(
+      plan.groups[0].eligibleOptions.map((option) => option.id),
+      ["so_flex_domex"]
+    )
+    assert.equal(plan.groups[0].options.length, 2)
+    assert.equal(plan.groups[0].configurationError, null)
+  })
+
+  it("reports a configuration error when nothing is configured for the group", () => {
+    const plan = buildFulfillmentPlan(cart([flexibleLine()]), [deliveryOption()])
+    assert.match(
+      plan.groups[0].configurationError ?? "",
+      /home delivery or store pickup/i
+    )
+  })
+
+  it("treats flexible items as delivery until a method name says otherwise", () => {
+    const items = [flexibleLine()]
+    assert.equal(deriveFulfillmentModeFromItems(items), "delivery-only")
+    assert.equal(deriveFulfillmentModeFromItems(items, []), "delivery-only")
+    assert.equal(
+      deriveFulfillmentModeFromItems(items, [{ name: "Store Pickup" }]),
+      "pickup-only"
+    )
+    assert.equal(
+      deriveFulfillmentModeFromItems(items, [{ name: "Domex Home Delivery" }]),
+      "delivery-only"
+    )
+    assert.equal(
+      resolveFulfillmentMode({
+        items,
+        shippingMethods: [{ name: "Store Pickup" }],
+      }),
+      "pickup-only"
+    )
+  })
+
+  it("recognises pickup shipping-method names and exposes the next-day notice", () => {
+    assert.equal(isPickupMethodName("Store Pickup"), true)
+    assert.equal(isPickupMethodName("Store Pickup"), true)
+    assert.equal(isPickupMethodName("Domex Home Delivery"), false)
+    assert.equal(isPickupMethodName(null), false)
+    assert.match(PICKUP_NEXT_DAY_NOTICE, /next day/i)
+    assert.match(PICKUP_NEXT_DAY_NOTICE, /not on the same day/i)
+  })
+
+  it("normalises profile types", () => {
+    assert.equal(profileKindFor(" Delivery-Or-Pickup "), "flexible")
+    assert.equal(profileKindFor("pickup-only"), "pickup")
+    assert.equal(profileKindFor("default"), "delivery")
+    assert.equal(profileKindFor(undefined), "delivery")
   })
 })
 

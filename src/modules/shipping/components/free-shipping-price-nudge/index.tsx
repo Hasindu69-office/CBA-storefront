@@ -85,7 +85,8 @@ export default function ShippingPriceNudge({
   if (
     !cart ||
     !shippingOptions?.length ||
-    deriveFulfillmentModeFromItems(cart.items) === "pickup-only"
+    deriveFulfillmentModeFromItems(cart.items, cart.shipping_methods) ===
+      "pickup-only"
   ) {
     return
   }

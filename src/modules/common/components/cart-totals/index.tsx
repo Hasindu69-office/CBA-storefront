@@ -43,7 +43,10 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
   } = totals
   const mapped = mapAuthoritativeTotals(totals as TotalsSource, {
     includeTaxWhenZero: true,
-    fulfillmentMode: deriveFulfillmentModeFromItems(totals.items),
+    fulfillmentMode: deriveFulfillmentModeFromItems(
+      totals.items,
+      totals.shipping_methods
+    ),
   })
   const productDiscount =
     mapped.rows.find((row) => row.key === "discount")?.amount ?? 0
