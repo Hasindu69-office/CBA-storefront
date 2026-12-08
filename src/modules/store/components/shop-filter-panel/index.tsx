@@ -29,6 +29,8 @@ type ShopFilterPanelProps = {
   sidebarPromo?: ShopSidebarPromoContent | null
   routeCategoryHandle?: string
   exitPath?: string
+  /** When set, filter navigations use this path instead of the current pathname. */
+  navigationPathname?: string
   presentation?: "sidebar" | "drawer"
 }
 
@@ -58,10 +60,12 @@ export default function ShopFilterPanel({
   sidebarPromo,
   routeCategoryHandle,
   exitPath = "/store",
+  navigationPathname,
   presentation = "sidebar",
 }: ShopFilterPanelProps) {
   const router = useRouter()
   const pathname = usePathname()
+  const filterPathname = navigationPathname || pathname
   const searchParams = useSearchParams()
   const selectedCategories = useMemo(
     () => parseSelectedTokenParam(selectedCategory),
@@ -112,7 +116,7 @@ export default function ShopFilterPanel({
     mutator(params)
     params.delete("page")
     const query = params.toString()
-    router.push(query ? `${pathname}?${query}` : pathname)
+    router.push(query ? `${filterPathname}?${query}` : filterPathname)
   }
 
   function toggleCategory(category: HttpTypes.StoreProductCategory) {
@@ -136,7 +140,7 @@ export default function ShopFilterPanel({
 
     router.push(
       buildStoreCategoryFilterHref({
-        pathname,
+        pathname: filterPathname,
         searchParams,
         nextCategories,
         routeCategoryHandle,
@@ -229,7 +233,7 @@ export default function ShopFilterPanel({
   function resetAll() {
     router.push(
       buildStoreFilterResetHref({
-        pathname,
+        pathname: filterPathname,
         searchParams,
         routeCategoryHandle,
         exitPath,
@@ -566,12 +570,14 @@ export default function ShopFilterPanel({
 
 export function StoreMobileFilterDrawer({
   resultCount,
+  navigationPathname,
   ...filterProps
 }: Omit<ShopFilterPanelProps, "presentation" | "sidebarPromo"> & {
   resultCount: number
 }) {
   const router = useRouter()
   const pathname = usePathname()
+  const filterPathname = navigationPathname || pathname
   const searchParams = useSearchParams()
   const [isOpen, setIsOpen] = useState(false)
   const appliedFilters = useMemo(
@@ -604,7 +610,7 @@ export function StoreMobileFilterDrawer({
     mutator(params)
     params.delete("page")
     const query = params.toString()
-    router.push(query ? `${pathname}?${query}` : pathname)
+    router.push(query ? `${filterPathname}?${query}` : filterPathname)
   }
 
   function removeAppliedFilter(item: AppliedFilterItem) {
@@ -615,7 +621,7 @@ export function StoreMobileFilterDrawer({
 
       router.push(
         buildStoreCategoryFilterHref({
-          pathname,
+          pathname: filterPathname,
           searchParams,
           nextCategories,
           routeCategoryHandle: filterProps.routeCategoryHandle,
@@ -787,7 +793,11 @@ export function StoreMobileFilterDrawer({
                           resultCount === 1 ? "item" : "items"
                         } available.`}
                   </p>
-                  <ShopFilterPanel {...filterProps} presentation="drawer" />
+                  <ShopFilterPanel
+                    {...filterProps}
+                    navigationPathname={navigationPathname}
+                    presentation="drawer"
+                  />
                 </div>
               </Dialog.Panel>
             </Transition.Child>
