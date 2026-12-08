@@ -5,17 +5,21 @@ import { getCollectionByHandle, listCollections } from "@lib/data/collections"
 import { listRegions } from "@lib/data/regions"
 import { StoreCollection, StoreRegion } from "@medusajs/types"
 import CollectionTemplate from "@modules/collections/templates"
-import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
 
 type Props = {
   params: Promise<{ handle: string; countryCode: string }>
   searchParams: Promise<{
+    sortBy?: string
     page?: string
-    sortBy?: SortOptions
+    query?: string
+    category?: string | string[]
+    brand?: string | string[]
+    min_price?: string
+    max_price?: string
+    price_range?: string
+    filters?: string
   }>
 }
-
-const PRODUCT_LIMIT = 12
 
 export async function generateStaticParams() {
   const { collections } = await listCollections({
@@ -58,22 +62,28 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
     notFound()
   }
 
-  const metadata = {
+  return {
     title: `${collection.title} | Ebiz`,
     description: `${collection.title} collection`,
-  } as Metadata
-
-  return metadata
+  }
 }
 
 export default async function CollectionPage(props: Props) {
   const searchParams = await props.searchParams
   const params = await props.params
-  const { sortBy, page } = searchParams
+  const {
+    sortBy,
+    page,
+    query,
+    category,
+    brand,
+    min_price,
+    max_price,
+    price_range,
+    filters,
+  } = searchParams
 
-  const collection = await getCollectionByHandle(params.handle).then(
-    (collection: StoreCollection) => collection
-  )
+  const collection = await getCollectionByHandle(params.handle)
 
   if (!collection) {
     notFound()
@@ -84,6 +94,13 @@ export default async function CollectionPage(props: Props) {
       collection={collection}
       page={page}
       sortBy={sortBy}
+      query={query}
+      category={category}
+      brand={brand}
+      minPrice={min_price}
+      maxPrice={max_price}
+      priceRange={price_range}
+      filters={filters}
       countryCode={params.countryCode}
     />
   )

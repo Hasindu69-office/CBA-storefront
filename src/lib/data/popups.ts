@@ -3,7 +3,7 @@ export type StorefrontPopup = {
   id: string
   campaign_key: string
   presentation_type: "modal" | "slide_in"
-  content: { layout_variant?: "classic" | "editorial_hero"; text_tone?: "dark" | "light"; desktop_image_position?: "left" | "center" | "right"; overlay_strength?: "none" | "soft" | "strong"; eyebrow?: string; title: string; description?: string; desktop_image_url?: string; mobile_image_url?: string; image_alt?: string; primary_cta_label?: string; secondary_cta_label?: string; mobile_presentation?: "modal" | "bottom_sheet"; consent_text?: string }
+  content: { layout_variant?: "classic" | "editorial_hero"; text_tone?: "dark" | "light"; desktop_image_position?: "left" | "center" | "right"; overlay_strength?: "none" | "soft" | "strong"; show_text?: boolean; show_buttons?: boolean; eyebrow?: string; title?: string; description?: string; desktop_image_url?: string; mobile_image_url?: string; image_alt?: string; primary_cta_label?: string; secondary_cta_label?: string; mobile_presentation?: "modal" | "bottom_sheet"; consent_text?: string }
   action: { type: "none" | "internal_url" | "external_url" | "product" | "category" | "collection" | "promotion" | "newsletter"; url?: string; open_in_new_tab?: boolean }
   trigger: { strategy: "ANY" | "ALL"; delay_seconds?: number; scroll_percentage?: number; exit_intent?: boolean }
   frequency: { once_per_session: boolean; impression_cooldown_hours?: number; dismiss_cooldown_hours?: number; click_cooldown_hours?: number; suppress_after_newsletter_submit?: boolean }
