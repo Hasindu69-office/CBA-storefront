@@ -1,6 +1,6 @@
 import type { ChatbotConfig } from "./types"
 
-export const CHATBOT_AVATAR_FALLBACK = "/images/Mr.Biz.png"
+export const CHATBOT_AVATAR_FALLBACK = "/images/Mr.Biz.webp"
 
 export function launcherAvatar(config: ChatbotConfig) {
   return { url: config.avatar_url || null, alt: config.avatar_alt_text || "" }
