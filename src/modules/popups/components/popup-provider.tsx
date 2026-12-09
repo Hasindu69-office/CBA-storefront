@@ -3,7 +3,7 @@
 import { fetchEligiblePopup, reportPopupEvent, StorefrontPopup } from "@lib/data/popups"
 import { isPopupLocallySuppressed, isPopupProtectedPath, normalizePopupPath, popupDevice, readPopupState, triggerSatisfied, writePopupState } from "@lib/util/popups"
 import { usePathname } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import PopupCampaignView from "./popup-campaign"
 
 export default function CbaPopupProvider({ countryCode }: { countryCode: string }) {
@@ -12,6 +12,11 @@ export default function CbaPopupProvider({ countryCode }: { countryCode: string 
   const [campaign, setCampaign] = useState<StorefrontPopup | null>(null)
   const [visible, setVisible] = useState(false)
   const [device, setDevice] = useState<"desktop" | "tablet" | "mobile">("desktop")
+  const visibleRef = useRef(false)
+
+  useEffect(() => {
+    visibleRef.current = visible
+  }, [visible])
 
   useEffect(() => {
     const onAuthModal = (event: Event) => {
@@ -43,15 +48,30 @@ export default function CbaPopupProvider({ countryCode }: { countryCode: string 
     let timer: number | undefined, scrollFrame = 0
     const imageUrl = device === "mobile" ? campaign.content.mobile_image_url || campaign.content.desktop_image_url : campaign.content.desktop_image_url || campaign.content.mobile_image_url
     const preloadedImage = imageUrl ? new Image() : null
+    // Keep preload alive across popup open. Clearing it when `visible` flips was
+    // aborting the download right as customers needed the artwork.
     if (preloadedImage && imageUrl) preloadedImage.src = imageUrl
-    const resolve = () => { if (!visible && triggerSatisfied(campaign.trigger, state)) { setVisible(true); writePopupState(campaign.id, { last_impression_at: Date.now() }); try { sessionStorage.setItem(`cba.popup.session.${campaign.id}`, "1") } catch {}; void reportPopupEvent(campaign, "impression") } }
+    const resolve = () => {
+      if (visibleRef.current || !triggerSatisfied(campaign.trigger, state)) return
+      setVisible(true)
+      writePopupState(campaign.id, { last_impression_at: Date.now() })
+      try { sessionStorage.setItem(`cba.popup.session.${campaign.id}`, "1") } catch {}
+      void reportPopupEvent(campaign, "impression")
+    }
     if (campaign.trigger.delay_seconds !== undefined) timer = window.setTimeout(() => { state.delay = true; resolve() }, campaign.trigger.delay_seconds * 1000)
     const onScroll = () => { if (scrollFrame) return; scrollFrame=requestAnimationFrame(()=>{ scrollFrame=0; const max=document.documentElement.scrollHeight-window.innerHeight; const percent=max<=0?100:(window.scrollY/max)*100; if (percent >= (campaign.trigger.scroll_percentage ?? 101)) { state.scroll=true; resolve() } }) }
     const onExit = (event: MouseEvent) => { if (device !== "mobile" && event.clientY <= 8 && event.relatedTarget === null) { state.exit=true; resolve() } }
     if (campaign.trigger.scroll_percentage !== undefined) { window.addEventListener("scroll", onScroll, { passive: true }); onScroll() }
     if (campaign.trigger.exit_intent && matchMedia("(pointer: fine)").matches) document.addEventListener("mouseout", onExit)
-    return () => { if (timer) clearTimeout(timer); if (scrollFrame) cancelAnimationFrame(scrollFrame); window.removeEventListener("scroll", onScroll); document.removeEventListener("mouseout", onExit); if (preloadedImage) preloadedImage.src = "" }
-  }, [campaign, device, visible])
+    return () => {
+      if (timer) clearTimeout(timer)
+      if (scrollFrame) cancelAnimationFrame(scrollFrame)
+      window.removeEventListener("scroll", onScroll)
+      document.removeEventListener("mouseout", onExit)
+      // Do not clear preloadedImage.src here — the browser cache entry remains useful
+      // for the visible <img>, and aborting mid-download caused blank/slow popups.
+    }
+  }, [campaign, device])
 
   if (!campaign || !visible) return null
   return <PopupCampaignView campaign={campaign} device={device} onClose={() => { setVisible(false); setCampaign(null) }} />
