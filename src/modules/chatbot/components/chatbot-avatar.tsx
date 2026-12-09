@@ -12,10 +12,33 @@ type Props = {
 }
 
 export default function ChatbotAvatar({ src, alt = "", className }: Props) {
-  const [source, setSource] = useState(src || CHATBOT_AVATAR_FALLBACK)
+  // Always paint the fast local fallback first, then swap in the remote GIF/WebP.
+  const [source, setSource] = useState(CHATBOT_AVATAR_FALLBACK)
 
   useEffect(() => {
-    setSource(src || CHATBOT_AVATAR_FALLBACK)
+    const target = src?.trim()
+    if (!target || target === CHATBOT_AVATAR_FALLBACK) {
+      setSource(CHATBOT_AVATAR_FALLBACK)
+      return
+    }
+
+    setSource(CHATBOT_AVATAR_FALLBACK)
+    let cancelled = false
+    const image = new Image()
+    image.decoding = "async"
+    image.onload = () => {
+      if (!cancelled) setSource(target)
+    }
+    image.onerror = () => {
+      if (!cancelled) setSource(CHATBOT_AVATAR_FALLBACK)
+    }
+    image.src = target
+
+    return () => {
+      cancelled = true
+      image.onload = null
+      image.onerror = null
+    }
   }, [src])
 
   return (
