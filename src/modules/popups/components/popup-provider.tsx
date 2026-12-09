@@ -47,16 +47,26 @@ export default function CbaPopupProvider({ countryCode }: { countryCode: string 
     const state = { delay: false, scroll: false, exit: false }
     let timer: number | undefined, scrollFrame = 0
     const imageUrl = device === "mobile" ? campaign.content.mobile_image_url || campaign.content.desktop_image_url : campaign.content.desktop_image_url || campaign.content.mobile_image_url
-    const preloadedImage = imageUrl ? new Image() : null
-    // Keep preload alive across popup open. Clearing it when `visible` flips was
-    // aborting the download right as customers needed the artwork.
-    if (preloadedImage && imageUrl) preloadedImage.src = imageUrl
+    // Show only when trigger AND image are both ready (Option B: run in parallel).
+    let imageReady = !imageUrl
     const resolve = () => {
-      if (visibleRef.current || !triggerSatisfied(campaign.trigger, state)) return
+      if (visibleRef.current || !imageReady || !triggerSatisfied(campaign.trigger, state)) return
       setVisible(true)
       writePopupState(campaign.id, { last_impression_at: Date.now() })
       try { sessionStorage.setItem(`cba.popup.session.${campaign.id}`, "1") } catch {}
       void reportPopupEvent(campaign, "impression")
+    }
+    const markImageReady = () => {
+      if (imageReady) return
+      imageReady = true
+      resolve()
+    }
+    const preloadedImage = imageUrl ? new Image() : null
+    if (preloadedImage && imageUrl) {
+      preloadedImage.onload = markImageReady
+      preloadedImage.onerror = markImageReady // don't block forever on a broken asset
+      preloadedImage.src = imageUrl
+      if (preloadedImage.complete) markImageReady()
     }
     if (campaign.trigger.delay_seconds !== undefined) timer = window.setTimeout(() => { state.delay = true; resolve() }, campaign.trigger.delay_seconds * 1000)
     const onScroll = () => { if (scrollFrame) return; scrollFrame=requestAnimationFrame(()=>{ scrollFrame=0; const max=document.documentElement.scrollHeight-window.innerHeight; const percent=max<=0?100:(window.scrollY/max)*100; if (percent >= (campaign.trigger.scroll_percentage ?? 101)) { state.scroll=true; resolve() } }) }
@@ -68,8 +78,11 @@ export default function CbaPopupProvider({ countryCode }: { countryCode: string 
       if (scrollFrame) cancelAnimationFrame(scrollFrame)
       window.removeEventListener("scroll", onScroll)
       document.removeEventListener("mouseout", onExit)
-      // Do not clear preloadedImage.src here — the browser cache entry remains useful
-      // for the visible <img>, and aborting mid-download caused blank/slow popups.
+      if (preloadedImage) {
+        preloadedImage.onload = null
+        preloadedImage.onerror = null
+      }
+      // Do not clear preloadedImage.src — keep the cache warm for the visible <img>.
     }
   }, [campaign, device])
 
