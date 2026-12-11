@@ -24,3 +24,7 @@ test("local cooldown fallback honors dismiss and newsletter suppression", () => 
   assert.equal(isPopupLocallySuppressed(campaign, { newsletter_submitted: true }, 2_000), true)
   assert.equal(isPopupLocallySuppressed(campaign, { dismissed_at: 1_000 }, 1_000 + 25 * 3600000), false)
 })
+test("zero dismiss and click cooldown hours do not suppress", () => {
+  const campaign = { frequency: { once_per_session: false, dismiss_cooldown_hours: 0, click_cooldown_hours: 0, suppress_after_newsletter_submit: false } } as any
+  assert.equal(isPopupLocallySuppressed(campaign, { dismissed_at: 1_000, clicked_at: 1_000 }, 2_000), false)
+})
