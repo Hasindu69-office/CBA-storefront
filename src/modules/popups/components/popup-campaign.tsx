@@ -95,10 +95,10 @@ export default function PopupCampaignView({ campaign, device, onClose }: { campa
   return <Transition appear show={!closing} as={Fragment} afterLeave={dismiss}>
     <Dialog as="div" className="relative z-[80]" onClose={close} aria-label={label}>
       <TransitionChild as={Fragment} enter="ease-out duration-300 motion-reduce:duration-0" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200 motion-reduce:duration-0" leaveFrom="opacity-100" leaveTo="opacity-0"><div className="fixed inset-0 bg-grey-90/75 backdrop-blur-[4px]" /></TransitionChild>
-      <div className="fixed inset-0 overflow-y-auto overscroll-contain">
-        <div className={`flex min-h-full ${bottom ? "items-end" : "items-center"} justify-center p-0 small:p-6`}>
+      <div className="fixed inset-0 overflow-x-hidden overflow-y-auto overscroll-contain">
+        <div className={`flex min-h-full justify-center ${bottom ? "items-end p-0" : "items-center p-3"} small:p-6`}>
           <TransitionChild as={Fragment} enter="ease-out duration-300 motion-reduce:duration-0" enterFrom={bottom ? "translate-y-full" : "opacity-0 scale-95"} enterTo={bottom ? "translate-y-0" : "opacity-100 scale-100"} leave="ease-in duration-200 motion-reduce:duration-0" leaveFrom={bottom ? "translate-y-0" : "opacity-100 scale-100"} leaveTo={bottom ? "translate-y-full" : "opacity-0 scale-95"}>
-            <DialogPanel className={`w-full ${bottom ? "max-w-none pb-[env(safe-area-inset-bottom)]" : editorial ? "max-w-[1180px]" : "max-w-3xl"}`}>{card}</DialogPanel>
+            <DialogPanel className={`w-full max-w-full ${bottom ? "max-w-none pb-[env(safe-area-inset-bottom)]" : editorial ? "max-w-[min(1180px,calc(100vw-1.5rem))]" : "max-w-[min(48rem,calc(100vw-1.5rem))]"}`}>{card}</DialogPanel>
           </TransitionChild>
         </div>
       </div>
@@ -118,22 +118,24 @@ function EditorialPopupCard(props: any) {
 
   if (stacked) {
     const imageOnly = !showText
-    return <div className="relative max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain rounded-t-[24px] border border-grey-20 bg-grey-0 shadow-[0_24px_80px_rgba(17,24,39,.35)] small:rounded-[24px]">
+    return <div className="relative max-h-[calc(100dvh-1rem)] max-w-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-[24px] border border-grey-20 bg-grey-0 shadow-[0_24px_80px_rgba(17,24,39,.35)] small:rounded-[24px]">
       <CloseButton onClose={onClose} />
-      <PopupMedia
-        src={image}
-        alt={content.image_alt || ""}
-        className={imageOnly ? "h-[min(78dvh,36rem)] w-full object-cover" : "h-[clamp(13rem,55vw,20rem)] w-full object-cover"}
-        placeholderClassName={imageOnly ? "h-[min(78dvh,36rem)] bg-grey-10" : "h-48 bg-grey-10"}
-        clickable={clickable}
-        onAction={onAction}
-        label={popupAriaLabel(content)}
-      />
-      {imageOnly && showButtons && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/75 via-black/35 to-transparent px-6 pb-7 pt-16 small:px-8">
-          <div className="pointer-events-auto"><PopupActions {...props} editorial overlay /></div>
-        </div>
-      )}
+      <div className={`relative max-w-full bg-grey-10 ${imageOnly ? "flex items-center justify-center" : ""}`}>
+        <PopupMedia
+          src={image}
+          alt={content.image_alt || ""}
+          className={imageOnly ? "mx-auto h-auto max-h-[min(85dvh,40rem)] w-full max-w-full object-contain" : "h-[clamp(13rem,55vw,20rem)] w-full max-w-full object-cover"}
+          placeholderClassName={imageOnly ? "h-[min(50dvh,24rem)] w-full bg-grey-10" : "h-48 bg-grey-10"}
+          clickable={clickable}
+          onAction={onAction}
+          label={popupAriaLabel(content)}
+        />
+        {imageOnly && showButtons && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1] bg-gradient-to-t from-black/75 via-black/35 to-transparent px-6 pb-7 pt-16 small:px-8">
+            <div className="pointer-events-auto"><PopupActions {...props} editorial overlay /></div>
+          </div>
+        )}
+      </div>
       {!imageOnly && <div className="bg-grey-0 px-6 py-7 small:px-8 small:py-8"><PopupCopy {...props} editorial /></div>}
       {imageOnly && !showButtons && !showText && <VisuallyHiddenTitle content={content} modal={modal} />}
     </div>
@@ -169,16 +171,16 @@ function ClassicPopupCard(props: any) {
   const clickable = imageClickable(campaign)
   const imageOnly = !showText
 
-  return <div className="relative max-h-[calc(100dvh-1rem)] overflow-hidden rounded-t-large border border-grey-20 bg-grey-0 shadow-[0_24px_80px_rgba(17,24,39,.3)] small:max-h-[calc(100dvh-2rem)] small:rounded-large">
+  return <div className="relative max-h-[calc(100dvh-1rem)] max-w-full overflow-x-hidden overflow-hidden rounded-t-large border border-grey-20 bg-grey-0 shadow-[0_24px_80px_rgba(17,24,39,.3)] small:max-h-[calc(100dvh-2rem)] small:rounded-large">
     <CloseButton onClose={onClose} />
     {hasImage && (
-      <div className={`relative overflow-hidden bg-grey-10 ${imageOnly ? "" : "small:max-h-[22rem]"}`}>
+      <div className={`relative max-w-full overflow-hidden bg-grey-10 ${imageOnly ? "flex items-center justify-center" : "small:max-h-[22rem]"}`}>
         {!imageOnly && <div className="absolute inset-x-0 bottom-0 z-[1] h-24 bg-gradient-to-t from-grey-90/20 to-transparent" />}
         <PopupMedia
           src={content.desktop_image_url || content.mobile_image_url}
           mobileSrc={content.mobile_image_url || content.desktop_image_url}
           alt={content.image_alt || ""}
-          className={imageOnly ? "h-[min(78dvh,36rem)] w-full object-cover" : "max-h-[15rem] w-full object-cover small:max-h-[22rem]"}
+          className={imageOnly ? "mx-auto h-auto max-h-[min(85dvh,40rem)] w-full max-w-full object-contain" : "max-h-[15rem] w-full max-w-full object-cover small:max-h-[22rem]"}
           picture
           clickable={clickable}
           onAction={onAction}
@@ -264,7 +266,7 @@ function PopupMedia({
   const media = !src ? (
     <div className={placeholderClassName || className} />
   ) : picture ? (
-    <picture>
+    <picture className="block max-w-full">
       <source media="(max-width: 767px)" srcSet={mobileSrc || src} />
       <img src={src} alt={alt} className={className} />
     </picture>
@@ -279,7 +281,7 @@ function PopupMedia({
       type="button"
       onClick={onAction}
       aria-label={label}
-      className={`${fill ? "absolute inset-0" : "block w-full"} cursor-pointer border-0 bg-transparent p-0 text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-brand/30`}
+      className={`${fill ? "absolute inset-0" : "block w-full max-w-full"} cursor-pointer border-0 bg-transparent p-0 text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-brand/30`}
     >
       {media}
     </button>
