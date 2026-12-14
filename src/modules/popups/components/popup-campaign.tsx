@@ -92,13 +92,14 @@ export default function PopupCampaignView({ campaign, device, onClose }: { campa
   if (!modal) return <aside role="region" aria-label={label} className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-[70] w-[min(440px,calc(100vw-2rem))] animate-in slide-in-from-right motion-reduce:animate-none small:right-5">{card}</aside>
 
   const bottom = device === "mobile" && campaign.content.mobile_presentation === "bottom_sheet"
+  const mobileShell = device === "mobile"
   return <Transition appear show={!closing} as={Fragment} afterLeave={dismiss}>
     <Dialog as="div" className="relative z-[80]" onClose={close} aria-label={label}>
       <TransitionChild as={Fragment} enter="ease-out duration-300 motion-reduce:duration-0" enterFrom="opacity-0" enterTo="opacity-100" leave="ease-in duration-200 motion-reduce:duration-0" leaveFrom="opacity-100" leaveTo="opacity-0"><div className="fixed inset-0 bg-grey-90/75 backdrop-blur-[4px]" /></TransitionChild>
-      <div className="fixed inset-0 overflow-x-hidden overflow-y-auto overscroll-contain">
-        <div className={`flex min-h-full justify-center ${bottom ? "items-end p-0" : "items-center p-3"} small:p-6`}>
+      <div className={`fixed inset-0 overflow-y-auto overscroll-contain ${mobileShell ? "overflow-x-hidden" : ""}`}>
+        <div className={`flex min-h-full justify-center ${bottom ? "items-end p-0" : mobileShell ? "items-center p-3" : "items-center p-0 small:p-6"}`}>
           <TransitionChild as={Fragment} enter="ease-out duration-300 motion-reduce:duration-0" enterFrom={bottom ? "translate-y-full" : "opacity-0 scale-95"} enterTo={bottom ? "translate-y-0" : "opacity-100 scale-100"} leave="ease-in duration-200 motion-reduce:duration-0" leaveFrom={bottom ? "translate-y-0" : "opacity-100 scale-100"} leaveTo={bottom ? "translate-y-full" : "opacity-0 scale-95"}>
-            <DialogPanel className={`w-full max-w-full ${bottom ? "max-w-none pb-[env(safe-area-inset-bottom)]" : editorial ? "max-w-[min(1180px,calc(100vw-1.5rem))]" : "max-w-[min(48rem,calc(100vw-1.5rem))]"}`}>{card}</DialogPanel>
+            <DialogPanel className={`w-full ${bottom ? "max-w-none pb-[env(safe-area-inset-bottom)]" : mobileShell ? "max-w-full" : editorial ? "max-w-[1180px]" : "max-w-3xl"}`}>{card}</DialogPanel>
           </TransitionChild>
         </div>
       </div>
@@ -118,14 +119,15 @@ function EditorialPopupCard(props: any) {
 
   if (stacked) {
     const imageOnly = !showText
-    return <div className="relative max-h-[calc(100dvh-1rem)] max-w-full overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-[24px] border border-grey-20 bg-grey-0 shadow-[0_24px_80px_rgba(17,24,39,.35)] small:rounded-[24px]">
+    const mobileImageOnly = imageOnly && device === "mobile"
+    return <div className={`relative max-h-[calc(100dvh-1rem)] overflow-y-auto overscroll-contain rounded-t-[24px] border border-grey-20 bg-grey-0 shadow-[0_24px_80px_rgba(17,24,39,.35)] small:rounded-[24px] ${device === "mobile" ? "max-w-full overflow-x-hidden" : ""}`}>
       <CloseButton onClose={onClose} />
-      <div className={`relative max-w-full bg-grey-10 ${imageOnly ? "flex items-center justify-center" : ""}`}>
+      <div className={`relative bg-grey-10 ${mobileImageOnly ? "flex max-w-full items-center justify-center" : ""}`}>
         <PopupMedia
           src={image}
           alt={content.image_alt || ""}
-          className={imageOnly ? "mx-auto h-auto max-h-[min(85dvh,40rem)] w-full max-w-full object-contain" : "h-[clamp(13rem,55vw,20rem)] w-full max-w-full object-cover"}
-          placeholderClassName={imageOnly ? "h-[min(50dvh,24rem)] w-full bg-grey-10" : "h-48 bg-grey-10"}
+          className={mobileImageOnly ? "mx-auto h-auto max-h-[min(85dvh,40rem)] w-full max-w-full object-contain" : imageOnly ? "h-[min(78dvh,36rem)] w-full object-cover" : "h-[clamp(13rem,55vw,20rem)] w-full object-cover"}
+          placeholderClassName={mobileImageOnly ? "h-[min(50dvh,24rem)] w-full bg-grey-10" : imageOnly ? "h-[min(78dvh,36rem)] bg-grey-10" : "h-48 bg-grey-10"}
           clickable={clickable}
           onAction={onAction}
           label={popupAriaLabel(content)}
@@ -163,24 +165,25 @@ function EditorialPopupCard(props: any) {
 }
 
 function ClassicPopupCard(props: any) {
-  const { campaign, modal, onClose, onAction } = props
+  const { campaign, device, modal, onClose, onAction } = props
   const content = campaign.content
   const showText = showTextEnabled(content)
   const showButtons = showButtonsEnabled(content)
   const hasImage = Boolean(content.desktop_image_url || content.mobile_image_url)
   const clickable = imageClickable(campaign)
   const imageOnly = !showText
+  const mobileImageOnly = imageOnly && device === "mobile"
 
-  return <div className="relative max-h-[calc(100dvh-1rem)] max-w-full overflow-x-hidden overflow-hidden rounded-t-large border border-grey-20 bg-grey-0 shadow-[0_24px_80px_rgba(17,24,39,.3)] small:max-h-[calc(100dvh-2rem)] small:rounded-large">
+  return <div className={`relative max-h-[calc(100dvh-1rem)] overflow-hidden rounded-t-large border border-grey-20 bg-grey-0 shadow-[0_24px_80px_rgba(17,24,39,.3)] small:max-h-[calc(100dvh-2rem)] small:rounded-large ${device === "mobile" ? "max-w-full overflow-x-hidden" : ""}`}>
     <CloseButton onClose={onClose} />
     {hasImage && (
-      <div className={`relative max-w-full overflow-hidden bg-grey-10 ${imageOnly ? "flex items-center justify-center" : "small:max-h-[22rem]"}`}>
+      <div className={`relative overflow-hidden bg-grey-10 ${mobileImageOnly ? "flex max-w-full items-center justify-center" : imageOnly ? "" : "small:max-h-[22rem]"}`}>
         {!imageOnly && <div className="absolute inset-x-0 bottom-0 z-[1] h-24 bg-gradient-to-t from-grey-90/20 to-transparent" />}
         <PopupMedia
           src={content.desktop_image_url || content.mobile_image_url}
           mobileSrc={content.mobile_image_url || content.desktop_image_url}
           alt={content.image_alt || ""}
-          className={imageOnly ? "mx-auto h-auto max-h-[min(85dvh,40rem)] w-full max-w-full object-contain" : "max-h-[15rem] w-full max-w-full object-cover small:max-h-[22rem]"}
+          className={mobileImageOnly ? "mx-auto h-auto max-h-[min(85dvh,40rem)] w-full max-w-full object-contain" : imageOnly ? "h-[min(78dvh,36rem)] w-full object-cover" : "max-h-[15rem] w-full object-cover small:max-h-[22rem]"}
           picture
           clickable={clickable}
           onAction={onAction}
