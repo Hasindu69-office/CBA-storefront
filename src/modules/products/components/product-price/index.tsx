@@ -6,13 +6,21 @@ import { HttpTypes } from "@medusajs/types"
 export default function ProductPrice({
   product,
   variant,
+  catalogPromotionPercentages = [],
+  catalogPromotionFixedAmounts = [],
 }: {
   product: HttpTypes.StoreProduct
   variant?: HttpTypes.StoreProductVariant
+  catalogPromotionPercentages?: number[]
+  catalogPromotionFixedAmounts?: number[]
 }) {
   const { cheapestPrice, variantPrice } = getProductPrice({
     product,
     variantId: variant?.id,
+    catalogPromotion: {
+      percentages: catalogPromotionPercentages,
+      fixed_amounts: catalogPromotionFixedAmounts,
+    },
   })
 
   const selectedPrice = variant ? variantPrice : cheapestPrice

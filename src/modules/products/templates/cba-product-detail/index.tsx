@@ -87,6 +87,9 @@ type CbaProductDetailProps = {
   reviewPurchase: EligibleReviewPurchase | null
   customerReview: CustomerReview | null
   signedIn: boolean
+  /** Active automatic promotions for catalog display (server-fetched). */
+  catalogPromotionPercentages?: number[]
+  catalogPromotionFixedAmounts?: number[]
 }
 
 type ActionState = {
@@ -141,6 +144,8 @@ export default function CbaProductDetail({
   reviewPurchase,
   customerReview,
   signedIn,
+  catalogPromotionPercentages = [],
+  catalogPromotionFixedAmounts = [],
 }: CbaProductDetailProps) {
   const galleryImages = images.length ? images : product.thumbnail
     ? [{ id: "thumbnail", url: product.thumbnail } as HttpTypes.StoreProductImage]
@@ -237,12 +242,18 @@ export default function CbaProductDetail({
   const selectedPrice = getProductPrice({
     product,
     variantId: selectedVariant?.id,
+    catalogPromotion: {
+      percentages: catalogPromotionPercentages,
+      fixed_amounts: catalogPromotionFixedAmounts,
+    },
   })
   const price = selectedVariant
     ? selectedPrice.variantPrice
     : selectedPrice.cheapestPrice
   const hasDiscount = Boolean(
-    price && price.original_price_number > price.calculated_price_number
+    price &&
+      typeof price.original_price_number === "number" &&
+      price.original_price_number > price.calculated_price_number
   )
   const kokoInstallment =
     kokoAvailable && inStock && isValidVariant

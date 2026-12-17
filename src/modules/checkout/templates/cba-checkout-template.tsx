@@ -43,6 +43,10 @@ import {
   validateSriLankanPhone,
   validateSriLankanPostalCode,
 } from "@lib/util/storefront-form-validation"
+import {
+  normalizeSriLankanDistrict,
+  SRI_LANKA_DISTRICTS,
+} from "@lib/util/sri-lanka-districts"
 import { getStoreCountryCode, localizedPath } from "@lib/util/routes"
 import { HttpTypes } from "@medusajs/types"
 import {
@@ -291,7 +295,9 @@ export default function CbaCheckoutTemplate({
   const validateAddressField = useCallback(
     (
       field: CheckoutAddressFieldName,
-      event?: FormEvent<HTMLInputElement | HTMLTextAreaElement>
+      event?: FormEvent<
+        HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+      >
     ) => {
       const form = addressFormRef.current
       if (!form) return
@@ -616,7 +622,9 @@ function ShippingInformationForm({
   formError: string | null
   onFieldChange: (
     field: CheckoutAddressFieldName,
-    event?: FormEvent<HTMLInputElement | HTMLTextAreaElement>
+    event?: FormEvent<
+      HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+    >
   ) => void
   pickupOnly: boolean
 }) {
@@ -758,10 +766,9 @@ function ShippingInformationForm({
           onChange={(event) => onFieldChange("shipping_address.city", event)}
           onBlur={(event) => onFieldChange("shipping_address.city", event)}
         />
-        <Field
+        <DistrictSelect
           label="District"
           name="shipping_address.province"
-          placeholder="Select district"
           defaultValue={shippingAddress?.province ?? ""}
           required
           error={fieldErrors["shipping_address.province"]}
@@ -863,7 +870,12 @@ function ShippingInformationForm({
             <Field label="Billing street address" name="billing_address.address_1" placeholder="Enter street address" defaultValue={selectedBillingAddress?.address_1 ?? ""} required className="medium:col-span-2" />
             <Field label="Apartment, suite, unit, etc. (optional)" name="billing_address.address_2" placeholder="Enter apartment, suite, unit, etc." defaultValue={selectedBillingAddress?.address_2 ?? ""} className="medium:col-span-2" />
             <Field label="Billing city" name="billing_address.city" placeholder="Enter city" defaultValue={selectedBillingAddress?.city ?? ""} required />
-            <Field label="Billing district" name="billing_address.province" placeholder="Enter district" defaultValue={selectedBillingAddress?.province ?? ""} required />
+            <DistrictSelect
+              label="Billing district"
+              name="billing_address.province"
+              defaultValue={selectedBillingAddress?.province ?? ""}
+              required
+            />
             <Field label="Billing company (optional)" name="billing_address.company" placeholder="Enter company" defaultValue={selectedBillingAddress?.company ?? ""} />
             <Field label="Billing postal code" name="billing_address.postal_code" placeholder="Enter postal code" defaultValue={selectedBillingAddress?.postal_code ?? ""} required maxLength={5} inputMode="numeric" />
             <SriLankanPhoneInput label="Billing phone number" name="billing_address.phone" defaultValue={selectedBillingAddress?.phone ?? ""} required />
@@ -957,6 +969,63 @@ function Field({
           } ${error ? "border-rose-300 bg-rose-50/40" : "border-gray-200"}`}
         />
       </span>
+      {error && (
+        <span id={errorId} className="text-[12px] font-medium text-rose-600">
+          {error}
+        </span>
+      )}
+    </label>
+  )
+}
+
+function DistrictSelect({
+  label,
+  name,
+  defaultValue,
+  required,
+  className = "",
+  error,
+  onChange,
+  onBlur,
+}: {
+  label: string
+  name: string
+  defaultValue?: string
+  required?: boolean
+  className?: string
+  error?: string
+  onChange?: (event: FormEvent<HTMLSelectElement>) => void
+  onBlur?: (event: FormEvent<HTMLSelectElement>) => void
+}) {
+  const errorId = `${name.replace(/[^A-Za-z0-9_-]+/g, "-")}-error`
+  const selectedDistrict = normalizeSriLankanDistrict(defaultValue) ?? ""
+
+  return (
+    <label className={`flex flex-col gap-1.5 ${className}`}>
+      <span className="text-[12px] font-semibold text-[#252a33]">
+        {label} {required && <span className="text-brand">*</span>}
+      </span>
+      <select
+        name={name}
+        defaultValue={selectedDistrict}
+        required={required}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? errorId : undefined}
+        onChange={onChange}
+        onBlur={onBlur}
+        className={`h-10 w-full rounded-md border bg-white px-3 text-[13px] text-[#252a33] outline-none transition focus:border-brand ${
+          error ? "border-rose-300 bg-rose-50/40" : "border-gray-200"
+        }`}
+      >
+        <option value="" disabled>
+          Select district
+        </option>
+        {SRI_LANKA_DISTRICTS.map((district) => (
+          <option key={district} value={district}>
+            {district}
+          </option>
+        ))}
+      </select>
       {error && (
         <span id={errorId} className="text-[12px] font-medium text-rose-600">
           {error}

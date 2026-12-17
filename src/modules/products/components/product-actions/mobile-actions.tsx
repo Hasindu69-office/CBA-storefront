@@ -22,6 +22,8 @@ type MobileActionsProps = {
   isAdding?: boolean
   show: boolean
   optionsDisabled: boolean
+  catalogPromotionPercentages?: number[]
+  catalogPromotionFixedAmounts?: number[]
 }
 
 const MobileActions: React.FC<MobileActionsProps> = ({
@@ -34,12 +36,18 @@ const MobileActions: React.FC<MobileActionsProps> = ({
   isAdding,
   show,
   optionsDisabled,
+  catalogPromotionPercentages = [],
+  catalogPromotionFixedAmounts = [],
 }) => {
   const { state, open, close } = useToggleState()
 
   const price = getProductPrice({
     product: product,
     variantId: variant?.id,
+    catalogPromotion: {
+      percentages: catalogPromotionPercentages,
+      fixed_amounts: catalogPromotionFixedAmounts,
+    },
   })
 
   const selectedPrice = useMemo(() => {

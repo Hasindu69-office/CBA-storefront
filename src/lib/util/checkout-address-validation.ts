@@ -9,6 +9,7 @@ import {
   validateSriLankanPhone,
   validateSriLankanPostalCode,
 } from "./storefront-form-validation"
+import { validateSriLankanDistrict } from "./sri-lanka-districts"
 
 export type CheckoutAddressFieldName =
   | "full_name"
@@ -156,9 +157,7 @@ export function validateCheckoutAddressValues(
   const cityError = validatePlaceName(values.city, "City", { max: 80 })
   if (cityError) fieldErrors["shipping_address.city"] = cityError
 
-  const provinceError = validatePlaceName(values.province, "District", {
-    max: 80,
-  })
+  const provinceError = validateSriLankanDistrict(values.province, "District")
   if (provinceError) fieldErrors["shipping_address.province"] = provinceError
 
   const postalCodeError = validateSriLankanPostalCode(values.postal_code)

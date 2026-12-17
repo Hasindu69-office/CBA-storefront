@@ -1,5 +1,5 @@
 import { Text } from "@medusajs/ui"
-import { listProducts } from "@lib/data/products"
+import { retrieveActiveCatalogPromotions } from "@lib/data/catalog-promotions"
 import { getProductPrice } from "@lib/util/get-product-price"
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
@@ -17,27 +17,42 @@ export default async function ProductPreview({
   product,
   isFeatured,
   region,
+  catalogPromotionPercentages,
+  catalogPromotionFixedAmounts,
 }: {
   product: HttpTypes.StoreProduct
   isFeatured?: boolean
   region: HttpTypes.StoreRegion
+  catalogPromotionPercentages?: number[]
+  catalogPromotionFixedAmounts?: number[]
 }) {
-  // const pricedProduct = await listProducts({
-  //   regionId: region.id,
-  //   queryParams: { id: [product.id!] },
-  // }).then(({ response }) => response.products[0])
-
-  // if (!pricedProduct) {
-  //   return null
-  // }
-
-  const { cheapestPrice } = getProductPrice({
-    product,
-  })
-  const [kokoBranding, kokoAvailable] = await Promise.all([
+  const hasProvidedAdjustments =
+    catalogPromotionPercentages !== undefined ||
+    catalogPromotionFixedAmounts !== undefined
+  const [kokoBranding, kokoAvailable, catalogPromotions] = await Promise.all([
     retrieveKokoCheckoutBranding(),
     retrieveKokoPaymentAvailability(region.id),
+    hasProvidedAdjustments
+      ? Promise.resolve({
+          percentages: catalogPromotionPercentages ?? [],
+          fixed_amounts: catalogPromotionFixedAmounts ?? [],
+        })
+      : retrieveActiveCatalogPromotions({
+          region_id: region.id,
+          currency_code: region.currency_code,
+          product_id: product.id,
+          category_ids:
+            product.categories?.map((category) => category.id).filter(Boolean) ??
+            [],
+        }),
   ])
+  const { cheapestPrice } = getProductPrice({
+    product,
+    catalogPromotion: {
+      percentages: catalogPromotions.percentages,
+      fixed_amounts: catalogPromotions.fixed_amounts,
+    },
+  })
   const kokoInstallment =
     kokoAvailable && isProductPurchasable(product)
       ? kokoInstallmentCardLabelFromAmount(

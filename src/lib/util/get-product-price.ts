@@ -1,30 +1,67 @@
 import { HttpTypes } from "@medusajs/types"
+import { applyCatalogPromotionsToAmounts } from "./catalog-promotion-price"
 import { getPercentageDiff } from "./get-percentage-diff"
 import { convertToLocale } from "./money"
 
-export const getPricesForVariant = (variant: any) => {
-  if (typeof variant?.calculated_price?.calculated_amount !== "number" ||
-      !Number.isFinite(variant.calculated_price.calculated_amount) ||
-      variant.calculated_price.calculated_amount < 0) {
+export type CatalogPromotionPriceOptions = {
+  percentages?: number[] | null
+  fixed_amounts?: number[] | null
+}
+
+export const getPricesForVariant = (
+  variant: any,
+  catalogPromotion?: CatalogPromotionPriceOptions
+) => {
+  if (
+    typeof variant?.calculated_price?.calculated_amount !== "number" ||
+    !Number.isFinite(variant.calculated_price.calculated_amount) ||
+    variant.calculated_price.calculated_amount < 0
+  ) {
     return null
   }
 
+  const currencyCode = variant.calculated_price.currency_code
+  const adjusted = applyCatalogPromotionsToAmounts(
+    {
+      calculated_amount: variant.calculated_price.calculated_amount,
+      original_amount:
+        typeof variant.calculated_price.original_amount === "number"
+          ? variant.calculated_price.original_amount
+          : null,
+      currency_code: currencyCode,
+    },
+    {
+      percentages: catalogPromotion?.percentages ?? [],
+      fixed_amounts: catalogPromotion?.fixed_amounts ?? [],
+    }
+  )
+
+  const priceType = adjusted.has_discount
+    ? "sale"
+    : variant.calculated_price.calculated_price?.price_list_type
+
   return {
-    calculated_price_number: variant.calculated_price.calculated_amount,
+    calculated_price_number: adjusted.calculated_amount,
     calculated_price: convertToLocale({
-      amount: variant.calculated_price.calculated_amount,
-      currency_code: variant.calculated_price.currency_code,
+      amount: adjusted.calculated_amount,
+      currency_code: currencyCode,
     }),
-    original_price_number: variant.calculated_price.original_amount,
-    original_price: convertToLocale({
-      amount: variant.calculated_price.original_amount,
-      currency_code: variant.calculated_price.currency_code,
-    }),
-    currency_code: variant.calculated_price.currency_code,
-    price_type: variant.calculated_price.calculated_price?.price_list_type,
+    original_price_number: adjusted.original_amount,
+    original_price:
+      adjusted.original_amount === null
+        ? convertToLocale({
+            amount: adjusted.calculated_amount,
+            currency_code: currencyCode,
+          })
+        : convertToLocale({
+            amount: adjusted.original_amount,
+            currency_code: currencyCode,
+          }),
+    currency_code: currencyCode,
+    price_type: priceType,
     percentage_diff: getPercentageDiff(
-      variant.calculated_price.original_amount,
-      variant.calculated_price.calculated_amount
+      adjusted.original_amount ?? adjusted.calculated_amount,
+      adjusted.calculated_amount
     ),
   }
 }
@@ -32,9 +69,11 @@ export const getPricesForVariant = (variant: any) => {
 export function getProductPrice({
   product,
   variantId,
+  catalogPromotion,
 }: {
   product: HttpTypes.StoreProduct
   variantId?: string
+  catalogPromotion?: CatalogPromotionPriceOptions
 }) {
   if (!product || !product.id) {
     throw new Error("No product provided")
@@ -45,16 +84,24 @@ export function getProductPrice({
       return null
     }
 
-    const cheapestVariant: any = product.variants
-      .filter((v: any) => !!v.calculated_price)
-      .sort((a: any, b: any) => {
+    const priced = product.variants
+      .map((variant: any) => ({
+        variant,
+        price: getPricesForVariant(variant, catalogPromotion),
+      }))
+      .filter(
+        (entry) =>
+          entry.price &&
+          typeof entry.price.calculated_price_number === "number"
+      )
+      .sort((a, b) => {
         return (
-          a.calculated_price.calculated_amount -
-          b.calculated_price.calculated_amount
+          (a.price!.calculated_price_number as number) -
+          (b.price!.calculated_price_number as number)
         )
       })[0]
 
-    return getPricesForVariant(cheapestVariant)
+    return priced?.price ?? null
   }
 
   const variantPrice = () => {
@@ -70,7 +117,7 @@ export function getProductPrice({
       return null
     }
 
-    return getPricesForVariant(variant)
+    return getPricesForVariant(variant, catalogPromotion)
   }
 
   return {
