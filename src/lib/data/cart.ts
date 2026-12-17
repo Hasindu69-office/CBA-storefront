@@ -24,6 +24,7 @@ import {
   validateSriLankanPhone,
   validateSriLankanPostalCode,
 } from "@lib/util/storefront-form-validation"
+import { validateSriLankanDistrict } from "@lib/util/sri-lanka-districts"
 import {
   getAuthHeaders,
   getCacheOptions,
@@ -154,7 +155,7 @@ async function checkoutAddressData(formData: FormData) {
     validatePersonName(billing.last_name, "Billing last name") ||
     validateSafeAddressText(billing.address_1, "Billing street address") ||
     validatePlaceName(billing.city, "Billing city") ||
-    validatePlaceName(billing.province, "Billing district") ||
+    validateSriLankanDistrict(billing.province, "Billing district") ||
     validateSriLankanPostalCode(billing.postal_code) ||
     validateSriLankanPhone(billing.phone) ||
     (billing.country_code !== "lk" ? "Billing country must be Sri Lanka." : null)

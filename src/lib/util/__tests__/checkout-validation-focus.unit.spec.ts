@@ -34,6 +34,10 @@ describe("resolveCheckoutValidationFieldName", () => {
       resolveCheckoutValidationFieldName("District is required."),
       "shipping_address.province"
     )
+    assert.equal(
+      resolveCheckoutValidationFieldName("Select a valid Sri Lankan district."),
+      "shipping_address.province"
+    )
   })
 
   it("maps length errors and returns null for unknown messages", () => {
@@ -94,6 +98,19 @@ describe("validateCheckoutAddressFormData", () => {
     assert.equal(
       result.fieldErrors.delivery_instructions,
       "Delivery instructions contain invalid characters."
+    )
+  })
+
+  it("rejects province values that are not Sri Lankan districts", () => {
+    const formData = validCheckoutAddressFormData()
+    formData.set("shipping_address.province", "Western")
+
+    const result = validateCheckoutAddressFormData(formData)
+
+    assert.equal(result.ok, false)
+    assert.equal(
+      result.fieldErrors["shipping_address.province"],
+      "Select a valid Sri Lankan district."
     )
   })
 
@@ -223,7 +240,7 @@ function validCheckoutAddressFormData() {
   formData.set("shipping_address.phone", "+94768545236")
   formData.set("shipping_address.address_1", "123 Main Street")
   formData.set("shipping_address.city", "Colombo")
-  formData.set("shipping_address.province", "Western")
+  formData.set("shipping_address.province", "Colombo")
   formData.set("shipping_address.postal_code", "00100")
   formData.set("shipping_address.country_code", "lk")
   formData.set("delivery_instructions", "Call on arrival.")

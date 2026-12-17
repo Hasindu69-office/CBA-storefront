@@ -9,6 +9,7 @@ const CHECKOUT_FIELD_BY_MESSAGE: Record<string, string> = {
   "Street address is required.": "shipping_address.address_1",
   "City is required.": "shipping_address.city",
   "District is required.": "shipping_address.province",
+  "Select a valid Sri Lankan district.": "shipping_address.province",
   "Enter a valid postal code.": "shipping_address.postal_code",
   "Delivery instructions contain unsupported characters.": "delivery_instructions",
 }

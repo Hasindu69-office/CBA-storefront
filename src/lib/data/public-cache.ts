@@ -19,6 +19,7 @@ export const PUBLIC_CACHE_TAGS = {
   topSellingProducts: "cba-top-selling-products",
   tabbedSaleProducts: "cba-tabbed-sale-products",
   productCards: "cba-product-cards",
+  catalogPromotions: "cba-catalog-promotions",
   categorySlider: "cba-category-slider",
   homepageBrands: "cba-homepage-brands",
   cmsLayout: "cba-cms-layout",
@@ -69,6 +70,7 @@ const SCOPE_TAGS: Record<PublicCacheScope, PublicCacheTag[]> = {
     PUBLIC_CACHE_TAGS.topSellingProducts,
     PUBLIC_CACHE_TAGS.tabbedSaleProducts,
     PUBLIC_CACHE_TAGS.productCards,
+    PUBLIC_CACHE_TAGS.catalogPromotions,
     PUBLIC_CACHE_TAGS.homepage,
   ],
   settings: [

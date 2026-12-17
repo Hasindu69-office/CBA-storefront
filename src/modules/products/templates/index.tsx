@@ -1,3 +1,4 @@
+import { retrieveActiveCatalogPromotions } from "@lib/data/catalog-promotions"
 import { getProductDetail, getProductReviews } from "@lib/data/product-detail"
 import {
   listAccessoryCompanionCards,
@@ -45,6 +46,7 @@ export default async function ProductTemplate({
     customer,
     reviewEligibility,
     customerReviews,
+    catalogPromotions,
   ] = await Promise.all([
     getProductDetail(product.id, selectedVariantId),
     getProductReviews(product.id, { limit: 5 }),
@@ -57,6 +59,15 @@ export default async function ProductTemplate({
     retrieveCustomer().catch(() => null),
     listReviewEligibility({ product_id: product.id, limit: 1 }),
     listCustomerReviews({ limit: 100 }),
+    retrieveActiveCatalogPromotions({
+      region_id: region.id,
+      currency_code: region.currency_code,
+      country_code: countryCode,
+      product_id: product.id,
+      category_ids:
+        product.categories?.map((category) => category.id).filter(Boolean) ??
+        [],
+    }),
   ])
 
   const [crossSellProducts, accessoryProducts, upSellProducts, relatedProducts] =
@@ -89,6 +100,8 @@ export default async function ProductTemplate({
         reviewPurchase={reviewEligibility.purchases?.[0] ?? null}
         customerReview={customerReviews.reviews?.find((review) => review.product_id === product.id) ?? null}
         signedIn={Boolean(customer)}
+        catalogPromotionPercentages={catalogPromotions.percentages}
+        catalogPromotionFixedAmounts={catalogPromotions.fixed_amounts}
       />
     </WishlistProductProvider>
   )
