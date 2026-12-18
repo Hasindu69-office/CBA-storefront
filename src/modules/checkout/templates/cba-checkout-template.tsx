@@ -1845,13 +1845,13 @@ function CheckoutOrderSummary({
 
   const applyCheckoutCoupon = async (code: string) => {
     const result = await applyPromotionsSafe(
-      manualCodesWithNewCoupon(cart.promotions, code)
+      manualCodesWithNewCoupon(cart.promotions, code, cart.metadata)
     )
     if (!result.success) {
-      return result.error
+      return { error: result.error }
     }
     router.refresh()
-    return null
+    return { error: null, message: result.message }
   }
 
   const refreshTotals = async () => {
@@ -1895,6 +1895,7 @@ function CheckoutOrderSummary({
         <div className="mt-4 border-t border-gray-100 pt-4">
           <CartCouponForm
             promotions={cart.promotions ?? []}
+            metadata={cart.metadata}
             onApply={applyCheckoutCoupon}
             disabled={isSavingCheckoutDetails}
             variant="checkout"

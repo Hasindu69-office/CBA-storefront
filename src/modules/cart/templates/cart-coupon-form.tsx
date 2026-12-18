@@ -8,8 +8,9 @@ import { notify } from "@lib/notifications"
 import { useRouter } from "next/navigation"
 import {
   hasAutomaticPromotions,
-  listAllPromotionCodes,
+  listAllCustomerPromotionCodes,
   listManualPromotionCodes,
+  listVisiblePendingShippingPromoCodes,
   manualCodesWithoutCoupon,
 } from "@lib/util/coupon-promotions"
 import {
@@ -20,12 +21,30 @@ import {
 
 type CartCouponFormVariant = "cart" | "checkout"
 
+export type CartCouponApplyResult = {
+  error: string | null
+  message?: string | null
+}
+
 type CartCouponFormProps = {
   promotions: HttpTypes.StorePromotion[]
-  onApply: (code: string) => Promise<string | null>
+  metadata?: HttpTypes.StoreCart["metadata"]
+  onApply: (code: string) => Promise<CartCouponApplyResult | string | null>
   disabled?: boolean
   variant?: CartCouponFormVariant
   className?: string
+}
+
+function normalizeApplyResult(
+  result: CartCouponApplyResult | string | null
+): CartCouponApplyResult {
+  if (result == null) {
+    return { error: null, message: null }
+  }
+  if (typeof result === "string") {
+    return { error: result, message: null }
+  }
+  return result
 }
 
 const variantConfig: Record<
@@ -50,6 +69,7 @@ function testId(prefix: string, name: string) {
 
 export default function CartCouponForm({
   promotions,
+  metadata,
   onApply,
   disabled = false,
   variant = "cart",
@@ -60,8 +80,14 @@ export default function CartCouponForm({
   const [error, setError] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
   const config = variantConfig[variant]
-  const promotionCodes = listAllPromotionCodes(promotions)
+  const promotionCodes = listAllCustomerPromotionCodes(promotions, metadata)
   const manualPromotionCodes = listManualPromotionCodes(promotions)
+  const pendingShippingCodes = listVisiblePendingShippingPromoCodes(
+    promotions,
+    metadata
+  )
+  const customerCouponCount =
+    manualPromotionCodes.length + pendingShippingCodes.length
   const automaticPromotions = hasAutomaticPromotions(promotions)
   const isDisabled = disabled || isPending
 
@@ -79,7 +105,7 @@ export default function CartCouponForm({
       return
     }
 
-    if (manualPromotionCodes.length >= PROMOTION_CODE_MAX_COUNT) {
+    if (customerCouponCount >= PROMOTION_CODE_MAX_COUNT) {
       setError(`You can apply up to ${PROMOTION_CODE_MAX_COUNT} coupon codes.`)
       return
     }
@@ -88,14 +114,16 @@ export default function CartCouponForm({
       const toastId = `${variant}-coupon:${normalizedCode}`
       notify.loading("Applying coupon...", { id: toastId })
       try {
-        const applyError = await onApply(normalizedCode)
-        if (applyError) {
-          setError(applyError)
-          notify.error(applyError, "Could not apply coupon.", { id: toastId })
+        const applyResult = normalizeApplyResult(await onApply(normalizedCode))
+        if (applyResult.error) {
+          setError(applyResult.error)
+          notify.error(applyResult.error, "Could not apply coupon.", {
+            id: toastId,
+          })
           return
         }
         setCode("")
-        notify.success("Coupon applied.", { id: toastId })
+        notify.success(applyResult.message ?? "Coupon applied.", { id: toastId })
       } catch (err) {
         notify.error(err, "Could not apply coupon.", { id: toastId })
         setError(err instanceof Error ? err.message : "Could not apply coupon.")
@@ -114,7 +142,7 @@ export default function CartCouponForm({
       notify.loading("Removing coupon...", { id: toastId })
       try {
         const result = await applyPromotionsSafe(
-          manualCodesWithoutCoupon(promotions, removedCode)
+          manualCodesWithoutCoupon(promotions, removedCode, metadata)
         )
         if (!result.success) {
           setError(result.error)
@@ -137,6 +165,8 @@ export default function CartCouponForm({
         <p className="mt-0.5 text-[12px] text-[#7a8190]">
           Have a coupon? Enter it here. Store offers are applied automatically
           when eligible. Order-level coupons may replace an active store offer.
+          Free shipping coupons are saved now and apply after you choose
+          delivery.
         </p>
       </div>
       <div className="flex h-12 overflow-hidden rounded-md border border-gray-200 bg-white shadow-[0_2px_8px_rgba(17,24,39,0.04)] focus-within:border-brand">
@@ -171,7 +201,9 @@ export default function CartCouponForm({
           {isPending ? "Applying" : "Apply"}
         </button>
       </div>
-      {(manualPromotionCodes.length > 0 || automaticPromotions) && (
+      {(manualPromotionCodes.length > 0 ||
+        pendingShippingCodes.length > 0 ||
+        automaticPromotions) && (
         <div className="mt-3 flex flex-wrap gap-2" aria-label="Applied promotions">
           {manualPromotionCodes.map((promotionCode) => (
             <button
@@ -187,6 +219,27 @@ export default function CartCouponForm({
               <Trash size={14} />
             </button>
           ))}
+          {pendingShippingCodes.map((promotionCode) => (
+            <button
+              key={`pending-${promotionCode}`}
+              type="button"
+              onClick={() => removeCode(promotionCode)}
+              disabled={isDisabled}
+              className="inline-flex min-h-9 items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-[12px] font-semibold text-[#333740] hover:border-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+              data-testid={testId(
+                config.testIdPrefix,
+                "remove-pending-discount-button"
+              )}
+              aria-label={`Remove pending free shipping coupon ${promotionCode}`}
+              title="Applies after you choose a delivery method."
+            >
+              {promotionCode}
+              <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-amber-800">
+                Pending
+              </span>
+              <Trash size={14} />
+            </button>
+          ))}
           {automaticPromotions && (
             <span
               className="inline-flex min-h-9 items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[12px] font-semibold text-emerald-700"
@@ -199,6 +252,12 @@ export default function CartCouponForm({
             </span>
           )}
         </div>
+      )}
+      {pendingShippingCodes.length > 0 && (
+        <p className="mt-2 text-[12px] text-[#7a8190]">
+          Free shipping coupon saved. It applies after you choose a delivery
+          method.
+        </p>
       )}
       {error && (
         <p

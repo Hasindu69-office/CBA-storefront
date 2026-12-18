@@ -10,6 +10,12 @@ import Trash from "@modules/common/icons/trash"
 import ErrorMessage from "../error-message"
 import { SubmitButton } from "../submit-button"
 import {
+  listAllCustomerPromotionCodes,
+  listVisiblePendingShippingPromoCodes,
+  manualCodesWithNewCoupon,
+  manualCodesWithoutCoupon,
+} from "@lib/util/coupon-promotions"
+import {
   PROMOTION_CODE_MAX_LENGTH,
   validatePromotionCode,
 } from "@lib/util/promotions"
@@ -27,6 +33,10 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
   const [errorMessage, setErrorMessage] = React.useState("")
 
   const { promotions = [] } = cart
+  const pendingShippingCodes = listVisiblePendingShippingPromoCodes(
+    promotions,
+    cart.metadata
+  )
   const manualPromotions = promotions.filter(
     (promotion) => !promotion.is_automatic
   )
@@ -34,12 +44,8 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
     (promotion) => promotion.is_automatic
   )
   const removePromotionCode = async (code: string) => {
-    const validPromotions = promotions.filter(
-      (promotion) => !promotion.is_automatic && promotion.code !== code
-    )
-
     const result = await applyPromotionsSafe(
-      validPromotions.filter((p) => p.code !== undefined).map((p) => p.code!)
+      manualCodesWithoutCoupon(promotions, code, cart.metadata)
     )
     if (!result.success) {
       setErrorMessage(result.error)
@@ -52,22 +58,20 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
     setErrorMessage("")
 
     const rawCode = String(formData.get("code") ?? "")
-    const codes = promotions
-      .filter((p) => !p.is_automatic)
-      .filter((p) => p.code !== undefined)
-      .map((p) => p.code!)
-    const appliedCodes = promotions
-      .filter((p) => p.code !== undefined)
-      .map((p) => p.code!)
+    const appliedCodes = listAllCustomerPromotionCodes(
+      promotions,
+      cart.metadata
+    )
     const validation = validatePromotionCode(rawCode, appliedCodes)
     if (validation.error) {
       setErrorMessage(validation.error)
       return
     }
     const input = document.getElementById("promotion-input") as HTMLInputElement
-    codes.push(validation.code)
 
-    const result = await applyPromotionsSafe(codes)
+    const result = await applyPromotionsSafe(
+      manualCodesWithNewCoupon(promotions, validation.code, cart.metadata)
+    )
     if (!result.success) {
       setErrorMessage(result.error)
       return
@@ -129,7 +133,9 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
           )}
         </form>
 
-        {(manualPromotions.length > 0 || hasAutomaticPromotions) && (
+        {(manualPromotions.length > 0 ||
+          pendingShippingCodes.length > 0 ||
+          hasAutomaticPromotions) && (
           <div className="w-full flex items-center">
             <div className="flex flex-col w-full">
               <Heading className="txt-medium mb-2">
@@ -186,6 +192,32 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
                   </div>
                 )
               })}
+              {pendingShippingCodes.map((promotionCode) => (
+                <div
+                  key={`pending-${promotionCode}`}
+                  className="flex items-center justify-between w-full max-w-full mb-2"
+                  data-testid="discount-row"
+                >
+                  <Text className="flex gap-x-2 items-center txt-small-plus w-4/5 pr-1">
+                    <Badge color="grey" size="small">
+                      {promotionCode}
+                    </Badge>
+                    <span className="text-ui-fg-muted">
+                      Applies after delivery is selected
+                    </span>
+                  </Text>
+                  <button
+                    className="flex items-center"
+                    onClick={() => removePromotionCode(promotionCode)}
+                    data-testid="remove-pending-discount-button"
+                  >
+                    <Trash size={14} />
+                    <span className="sr-only">
+                      Remove pending free shipping coupon
+                    </span>
+                  </button>
+                </div>
+              ))}
               {hasAutomaticPromotions && (
                 <div
                   className="flex items-center justify-between w-full max-w-full mb-2"
