@@ -11,6 +11,7 @@ import {
   hasAutomaticPromotions,
   listAllCustomerPromotionCodes,
   listManualPromotionCodes,
+  listVisiblePendingPaymentPromoCodes,
   listVisiblePendingShippingPromoCodes,
   manualCodesWithNewCoupon,
   manualCodesWithoutCoupon,
@@ -862,9 +863,14 @@ function SideCartCouponForm({
     promotions,
     metadata
   )
+  const pendingPaymentCodes = listVisiblePendingPaymentPromoCodes(
+    promotions,
+    metadata
+  )
   const customerCouponCodes = [
     ...manualPromotionCodes,
     ...pendingShippingCodes,
+    ...pendingPaymentCodes,
   ]
   const allPromotionCodes = listAllCustomerPromotionCodes(promotions, metadata)
   const automaticPromotions = hasAutomaticPromotions(promotions)
@@ -938,6 +944,7 @@ function SideCartCouponForm({
 
       {(manualPromotionCodes.length > 0 ||
         pendingShippingCodes.length > 0 ||
+        pendingPaymentCodes.length > 0 ||
         automaticPromotions) && (
         <div
           className="mt-2 flex flex-wrap gap-2"
@@ -958,13 +965,30 @@ function SideCartCouponForm({
           ))}
           {pendingShippingCodes.map((promotionCode) => (
             <button
-              key={`pending-${promotionCode}`}
+              key={`pending-shipping-${promotionCode}`}
               type="button"
               onClick={() => onRemove(promotionCode)}
               disabled={disabled || isPending}
               className="inline-flex min-h-8 items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-[#333740] hover:border-amber-300 hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-60 small:text-[12px]"
               aria-label={`Remove pending free shipping coupon ${promotionCode}`}
               title="Applies after you choose a delivery method at checkout."
+            >
+              {promotionCode}
+              <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-amber-800">
+                Pending
+              </span>
+              <Trash className="h-4 w-4" />
+            </button>
+          ))}
+          {pendingPaymentCodes.map((promotionCode) => (
+            <button
+              key={`pending-payment-${promotionCode}`}
+              type="button"
+              onClick={() => onRemove(promotionCode)}
+              disabled={disabled || isPending}
+              className="inline-flex min-h-8 items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-[#333740] hover:border-amber-300 hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-60 small:text-[12px]"
+              aria-label={`Remove pending payment coupon ${promotionCode}`}
+              title="Applies after you choose a payment method at checkout."
             >
               {promotionCode}
               <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-amber-800">
@@ -991,6 +1015,12 @@ function SideCartCouponForm({
         <p className="mt-2 text-[11px] leading-4 text-[#7a8190]">
           Free shipping coupon saved. It applies after you choose a delivery
           method at checkout.
+        </p>
+      )}
+      {pendingPaymentCodes.length > 0 && (
+        <p className="mt-2 text-[11px] leading-4 text-[#7a8190]">
+          Coupon saved. It applies after you choose a payment method at
+          checkout.
         </p>
       )}
 

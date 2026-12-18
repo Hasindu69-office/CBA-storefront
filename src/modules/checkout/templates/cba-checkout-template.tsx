@@ -246,6 +246,50 @@ function selectedCheckoutPaymentMethod(
   return activeSession?.provider_id ?? ""
 }
 
+/**
+ * Rebuild payment-selection input after checkout details save.
+ * Prefers live session provider, then cart metadata written by payment selection.
+ */
+function resolveCheckoutPaymentReselect(
+  cart: HttpTypes.StoreCart,
+  gateway: "webxpay" | "koko"
+): {
+  cartId: string
+  providerId: string
+  mode: "standard" | "installment"
+  installmentPlanId?: string | null
+} | null {
+  const metadata = (cart.metadata ?? {}) as Record<string, unknown>
+  const metadataProvider = String(
+    metadata.cba_checkout_payment_provider_id ?? ""
+  ).trim()
+  const sessionProvider = String(
+    selectedPaymentSession(cart)?.provider_id ?? ""
+  ).trim()
+  const providerId = sessionProvider || metadataProvider
+  const matches =
+    gateway === "webxpay" ? isWebxpay(providerId) : isKoko(providerId)
+  if (!providerId || !matches) {
+    return null
+  }
+
+  const installmentPlanId = selectedInstallmentPlanId(cart)
+  if (gateway === "webxpay" && installmentPlanId) {
+    return {
+      cartId: cart.id,
+      providerId,
+      mode: "installment",
+      installmentPlanId,
+    }
+  }
+
+  return {
+    cartId: cart.id,
+    providerId,
+    mode: "standard",
+  }
+}
+
 function hasAddress(cart: HttpTypes.StoreCart) {
   return Boolean(
     !validateEmail(cart.email ?? "") &&
@@ -276,6 +320,9 @@ export default function CbaCheckoutTemplate({
   )
   const [selectedInstallment, setSelectedInstallment] = useState(
     selectedInstallmentSnapshot(cart)
+  )
+  const [paymentPromotionNote, setPaymentPromotionNote] = useState<string | null>(
+    null
   )
   const [cardComplete, setCardComplete] = useState(false)
   const addressFormRef = useRef<HTMLFormElement>(null)
@@ -465,6 +512,7 @@ export default function CbaCheckoutTemplate({
             setSelectedPaymentMethod={setSelectedPaymentMethod}
             setSelectedInstallment={setSelectedInstallment}
             setCardComplete={setCardComplete}
+            setPaymentPromotionNote={setPaymentPromotionNote}
             isSavingCheckoutDetails={isSavingCheckoutDetails}
             saveCurrentCheckoutDetails={saveCurrentCheckoutDetails}
             webxpayBranding={webxpayBranding}
@@ -501,6 +549,7 @@ export default function CbaCheckoutTemplate({
             kokoBranding={kokoBranding}
             fulfillmentPlan={fulfillmentPlan}
             selectedInstallment={selectedInstallment}
+            paymentPromotionNote={paymentPromotionNote}
           />
         </aside>
       </div>
@@ -1370,6 +1419,15 @@ function DeliveryMethodSelector({
   )
 }
 
+function notifyPaymentPromotionRemoval(message: string | null | undefined) {
+  const text = String(message ?? "").trim()
+  if (!text) {
+    notify.dismiss("checkout-promo-payment")
+    return
+  }
+  notify.warning(text, { id: "checkout-promo-payment" })
+}
+
 function PaymentMethodSelector({
   cart,
   paymentMethods,
@@ -1377,6 +1435,7 @@ function PaymentMethodSelector({
   setSelectedPaymentMethod,
   setSelectedInstallment,
   setCardComplete,
+  setPaymentPromotionNote,
   isSavingCheckoutDetails,
   saveCurrentCheckoutDetails,
   webxpayBranding,
@@ -1389,6 +1448,7 @@ function PaymentMethodSelector({
   setSelectedPaymentMethod: (method: string) => void
   setSelectedInstallment: (plan: SelectedInstallmentPlanSnapshot | null) => void
   setCardComplete: (complete: boolean) => void
+  setPaymentPromotionNote: (message: string | null) => void
   isSavingCheckoutDetails: boolean
   saveCurrentCheckoutDetails: () => Promise<string | null>
   webxpayBranding?: WebxpayCheckoutBranding | null
@@ -1487,6 +1547,13 @@ function PaymentMethodSelector({
         setSelectedPaymentMethod(result.provider_id)
         setSelectedPlanId("")
         setSelectedInstallment(null)
+        const promoMessage =
+          result.removed_promotion_codes?.length
+            ? result.promotion_message ??
+              "A coupon was removed because it does not apply to this payment method."
+            : null
+        setPaymentPromotionNote(promoMessage)
+        notifyPaymentPromotionRemoval(promoMessage)
         router.refresh()
       } catch (err) {
         setSelectedPaymentMethod(previousMethod)
@@ -1542,6 +1609,13 @@ function PaymentMethodSelector({
         setSelectedPlanId(result.selected_installment_plan?.plan_id ?? "")
         setSelectedInstallment(result.selected_installment_plan)
         setSelectedPaymentMethod(CBA_INSTALLMENT_METHOD_ID)
+        const promoMessage =
+          result.removed_promotion_codes?.length
+            ? result.promotion_message ??
+              "A coupon was removed because it does not apply to this payment method."
+            : null
+        setPaymentPromotionNote(promoMessage)
+        notifyPaymentPromotionRemoval(promoMessage)
         router.refresh()
       } catch (err) {
         setSelectedPlanId(previousPlanId)
@@ -1792,6 +1866,7 @@ function CheckoutOrderSummary({
   kokoBranding,
   fulfillmentPlan,
   selectedInstallment,
+  paymentPromotionNote = null,
 }: {
   cart: CbaCheckoutCart
   selectedPaymentMethod: string
@@ -1804,6 +1879,7 @@ function CheckoutOrderSummary({
   kokoBranding?: KokoCheckoutBranding | null
   fulfillmentPlan: FulfillmentPlan
   selectedInstallment: SelectedInstallmentPlanSnapshot | null
+  paymentPromotionNote?: string | null
 }) {
   const router = useRouter()
   const [isRefreshingTotals, setIsRefreshingTotals] = useState(false)
@@ -1899,6 +1975,7 @@ function CheckoutOrderSummary({
             onApply={applyCheckoutCoupon}
             disabled={isSavingCheckoutDetails}
             variant="checkout"
+            paymentPromotionNote={paymentPromotionNote}
           />
         </div>
 
@@ -2395,6 +2472,23 @@ function WebxPayPlaceOrderButton({
       return
     }
 
+    // Saving checkout details can refresh the payment collection and drop the
+    // gateway session. Re-select WEBXPAY so the redirect page finds a pending session.
+    try {
+      const selection = resolveCheckoutPaymentReselect(cart, "webxpay")
+      if (!selection) {
+        throw new Error("WEBXPAY is not selected. Choose WEBXPAY and try again.")
+      }
+      await selectCheckoutPayment(selection)
+    } catch (err) {
+      notify.error(err, "Could not prepare WEBXPAY. Please select it again.", {
+        id: "place-order",
+      })
+      setIsPending(false)
+      submittingRef.current = false
+      return
+    }
+
     const countryCode = getStoreCountryCode(
       cart.shipping_address?.country_code ?? cart.region?.countries?.[0]?.iso_2
     )
@@ -2451,6 +2545,21 @@ function KokoPlaceOrderButton({
     const checkoutDetailsError = await saveCurrentCheckoutDetails()
     if (checkoutDetailsError) {
       notify.dismiss("place-order")
+      setIsPending(false)
+      submittingRef.current = false
+      return
+    }
+
+    try {
+      const selection = resolveCheckoutPaymentReselect(cart, "koko")
+      if (!selection) {
+        throw new Error("Koko is not selected. Choose Koko and try again.")
+      }
+      await selectCheckoutPayment(selection)
+    } catch (err) {
+      notify.error(err, "Could not prepare Koko. Please select it again.", {
+        id: "place-order",
+      })
       setIsPending(false)
       submittingRef.current = false
       return

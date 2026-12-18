@@ -51,6 +51,10 @@ export type CheckoutPaymentSelection = {
   provider_id: string
   selected_installment_plan: SelectedInstallmentPlanSnapshot | null
   payment_session: { id: string; provider_id: string; status: string }
+  /** Codes removed after recompute against the selected payment method. */
+  removed_promotion_codes?: string[]
+  /** Customer-safe explanation when promotions were removed. */
+  promotion_message?: string | null
 }
 
 type Envelope<T> =

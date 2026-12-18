@@ -13,9 +13,11 @@ import {
   type CheckoutAddressFieldName,
 } from "@lib/util/checkout-address-validation"
 import {
-  buildPendingShippingPromoMetadata,
-  DEFERRED_SHIPPING_PROMO_MESSAGE,
+  buildPendingPromoCodesMetadata,
+  cartHasSelectedPaymentProvider,
+  deferredPromotionSuccessMessage,
   listManualPromotionCodes,
+  listPendingPaymentPromoCodes,
   listPendingShippingPromoCodes,
   samePromotionCodeSet,
 } from "@lib/util/coupon-promotions"
@@ -529,6 +531,7 @@ export async function setShippingMethods({
   }
 
   const pendingShippingCodes = listPendingShippingPromoCodes(cart.metadata)
+  const pendingPaymentCodes = listPendingPaymentPromoCodes(cart.metadata)
 
   return sdk.client
     .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${cartId}/shipping-methods`, {
@@ -545,6 +548,8 @@ export async function setShippingMethods({
         const desiredCodes = [
           ...listManualPromotionCodes(response.cart?.promotions),
           ...pendingShippingCodes,
+          // Keep deferred payment coupons in the REPLACE set so they are not wiped.
+          ...pendingPaymentCodes,
         ]
         try {
           await applyPromotions(desiredCodes)
@@ -600,6 +605,7 @@ export async function initiatePaymentSession(
 export type ApplyPromotionsResult = {
   cart: HttpTypes.StoreCart
   deferredShipping: boolean
+  deferredPayment: boolean
 }
 
 export async function applyPromotions(
@@ -635,66 +641,79 @@ export async function applyPromotions(
       )
 
       let pendingShippingCodes: string[] = []
+      let pendingPaymentCodes: string[] = []
 
       if (missingCodes.length > 0) {
         const hasShippingMethod = Boolean(updatedCart.shipping_methods?.length)
+        const hasPaymentSelected = cartHasSelectedPaymentProvider(updatedCart)
+        let remaining = [...missingCodes]
 
-        if (hasShippingMethod) {
+        if (!hasShippingMethod) {
+          pendingShippingCodes = await classifyShippingPromoCodes(
+            cartId,
+            remaining,
+            headers
+          )
+          const shippingSet = new Set(pendingShippingCodes)
+          remaining = remaining.filter((code) => !shippingSet.has(code))
+        }
+
+        if (!hasPaymentSelected && remaining.length > 0) {
+          pendingPaymentCodes = await classifyPaymentPromoCodes(
+            cartId,
+            remaining,
+            headers
+          )
+          const paymentSet = new Set(pendingPaymentCodes)
+          remaining = remaining.filter((code) => !paymentSet.has(code))
+        }
+
+        if (remaining.length > 0) {
           throw new Error(
-            missingCodes.length === 1
+            remaining.length === 1
               ? "This coupon code is invalid or not eligible for your cart."
               : "One or more coupon codes are invalid or not eligible for your cart."
           )
         }
-
-        const shippingPromoCodes = await classifyShippingPromoCodes(
-          cartId,
-          missingCodes,
-          headers
-        )
-        const unrecognized = missingCodes.filter(
-          (code) => !shippingPromoCodes.includes(code)
-        )
-
-        if (unrecognized.length > 0) {
-          throw new Error(
-            unrecognized.length === 1
-              ? "This coupon code is invalid or not eligible for your cart."
-              : "One or more coupon codes are invalid or not eligible for your cart."
-          )
-        }
-
-        pendingShippingCodes = shippingPromoCodes
       }
 
-      const previousPending = listPendingShippingPromoCodes({
+      const mergedMetadata = {
         ...(existingCart?.metadata && typeof existingCart.metadata === "object"
           ? existingCart.metadata
           : {}),
         ...(updatedCart.metadata && typeof updatedCart.metadata === "object"
           ? updatedCart.metadata
           : {}),
-      })
+      }
+
+      const previousPendingShipping =
+        listPendingShippingPromoCodes(mergedMetadata)
+      const previousPendingPayment = listPendingPaymentPromoCodes(mergedMetadata)
 
       // Drop codes that are now applied so stale pending metadata cannot linger.
       const appliedSet = new Set(appliedManualCodes)
       pendingShippingCodes = pendingShippingCodes.filter(
         (code) => !appliedSet.has(code)
       )
+      pendingPaymentCodes = pendingPaymentCodes.filter(
+        (code) => !appliedSet.has(code)
+      )
 
-      if (!samePromotionCodeSet(previousPending, pendingShippingCodes)) {
-        updatedCart = await persistPendingShippingPromoCodes(
+      const shippingChanged = !samePromotionCodeSet(
+        previousPendingShipping,
+        pendingShippingCodes
+      )
+      const paymentChanged = !samePromotionCodeSet(
+        previousPendingPayment,
+        pendingPaymentCodes
+      )
+
+      if (shippingChanged || paymentChanged) {
+        updatedCart = await persistPendingPromoCodes(
           cartId,
-          {
-            ...(existingCart?.metadata &&
-            typeof existingCart.metadata === "object"
-              ? existingCart.metadata
-              : {}),
-            ...(updatedCart.metadata && typeof updatedCart.metadata === "object"
-              ? updatedCart.metadata
-              : {}),
-          },
-          pendingShippingCodes
+          mergedMetadata,
+          pendingShippingCodes,
+          pendingPaymentCodes
         )
       }
 
@@ -702,6 +721,7 @@ export async function applyPromotions(
       return {
         cart,
         deferredShipping: pendingShippingCodes.length > 0,
+        deferredPayment: pendingPaymentCodes.length > 0,
       }
     })
     .catch((error) => {
@@ -715,6 +735,7 @@ export type PromotionActionResult =
       error: null
       cart: HttpTypes.StoreCart | null
       deferredShipping: boolean
+      deferredPayment: boolean
       message: string | null
     }
   | { success: false; error: string }
@@ -729,7 +750,11 @@ export async function applyPromotionsSafe(
       error: null,
       cart: result.cart,
       deferredShipping: result.deferredShipping,
-      message: result.deferredShipping ? DEFERRED_SHIPPING_PROMO_MESSAGE : null,
+      deferredPayment: result.deferredPayment,
+      message: deferredPromotionSuccessMessage({
+        deferredShipping: result.deferredShipping,
+        deferredPayment: result.deferredPayment,
+      }),
     }
   } catch (error) {
     const safeError = safePromotionError(error)
@@ -773,15 +798,53 @@ async function classifyShippingPromoCodes(
   }
 }
 
-async function persistPendingShippingPromoCodes(
+async function classifyPaymentPromoCodes(
+  cartId: string,
+  codes: string[],
+  headers: Record<string, string>
+) {
+  if (!codes.length) {
+    return [] as string[]
+  }
+
+  try {
+    const response = await sdk.client.fetch<{
+      success?: boolean
+      data?: { payment_promo_codes?: string[] }
+    }>(`/store/cba/v1/carts/${cartId}/promotions/classify-payment`, {
+      method: "POST",
+      body: { codes },
+      headers,
+      cache: "no-store",
+    })
+
+    const paymentCodes = response?.data?.payment_promo_codes
+    if (!Array.isArray(paymentCodes)) {
+      return [] as string[]
+    }
+
+    return paymentCodes
+      .filter((code): code is string => typeof code === "string" && Boolean(code))
+      .map((code) => code.toUpperCase())
+  } catch {
+    return [] as string[]
+  }
+}
+
+async function persistPendingPromoCodes(
   cartId: string,
   metadata: HttpTypes.StoreCart["metadata"],
-  pendingCodes: string[]
+  pendingShippingCodes: string[],
+  pendingPaymentCodes: string[]
 ) {
   const headers = {
     ...(await getAuthHeaders()),
   }
-  const nextMetadata = buildPendingShippingPromoMetadata(metadata, pendingCodes)
+  const nextMetadata = buildPendingPromoCodesMetadata(
+    metadata,
+    pendingShippingCodes,
+    pendingPaymentCodes
+  )
 
   const { cart } = await sdk.store.cart.update(
     cartId,
@@ -791,6 +854,20 @@ async function persistPendingShippingPromoCodes(
   )
 
   return cart
+}
+
+async function persistPendingShippingPromoCodes(
+  cartId: string,
+  metadata: HttpTypes.StoreCart["metadata"],
+  pendingCodes: string[]
+) {
+  const existingPayment = listPendingPaymentPromoCodes(metadata)
+  return persistPendingPromoCodes(
+    cartId,
+    metadata,
+    pendingCodes,
+    existingPayment
+  )
 }
 
 export async function applyGiftCard(code: string) {
