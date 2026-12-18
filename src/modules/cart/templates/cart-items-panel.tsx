@@ -95,13 +95,13 @@ export default function CartItemsPanel({ cart }: CartItemsPanelProps) {
 
   const applyCoupon = async (code: string) => {
     const result = await applyPromotionsSafe(
-      manualCodesWithNewCoupon(cart.promotions, code)
+      manualCodesWithNewCoupon(cart.promotions, code, cart.metadata)
     )
     if (!result.success) {
-      return result.error
+      return { error: result.error }
     }
     router.refresh()
-    return null
+    return { error: null, message: result.message }
   }
 
   return (
@@ -132,6 +132,7 @@ export default function CartItemsPanel({ cart }: CartItemsPanelProps) {
         <div className="flex flex-col gap-4 border-t border-gray-100 pt-5 medium:flex-row medium:items-start medium:justify-between">
           <CartCouponForm
             promotions={cart.promotions ?? []}
+            metadata={cart.metadata}
             onApply={applyCoupon}
           />
           <div className="flex flex-col gap-2 small:flex-row">

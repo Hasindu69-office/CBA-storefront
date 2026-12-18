@@ -13,6 +13,13 @@ import {
   type CheckoutAddressFieldName,
 } from "@lib/util/checkout-address-validation"
 import {
+  buildPendingShippingPromoMetadata,
+  DEFERRED_SHIPPING_PROMO_MESSAGE,
+  listManualPromotionCodes,
+  listPendingShippingPromoCodes,
+  samePromotionCodeSet,
+} from "@lib/util/coupon-promotions"
+import {
   normalizePromotionCodes,
   safePromotionError,
 } from "@lib/util/promotions"
@@ -43,7 +50,7 @@ import { safeCartMutationError } from "@lib/util/cart-errors"
 
 const SAFE_MEDUSA_ID_PATTERN = /^[a-z]+_[A-Za-z0-9_-]+$/
 const CART_TOTAL_FIELDS =
-  "id,customer_id,currency_code,email,region_id,metadata,*region,+region.automatic_taxes,total,subtotal,tax_total,discount_total,discount_subtotal,item_total,item_subtotal,item_tax_total,shipping_total,shipping_subtotal,shipping_tax_total,shipping_discount_total,original_total,original_tax_total,original_item_total,original_shipping_total,*items,+items.total,+items.subtotal,+items.tax_total,+items.is_tax_inclusive,*items.tax_lines,*items.adjustments,*items.product,*items.variant,+items.variant.inventory_quantity,+items.variant.manage_inventory,+items.variant.allow_backorder,+items.variant.product.shipping_profile.id,+items.variant.product.shipping_profile.type,*items.thumbnail,*items.metadata,*promotions,+promotions.is_tax_inclusive,*shipping_methods,+shipping_methods.name,+shipping_methods.tax_total,+shipping_methods.is_tax_inclusive,*shipping_methods.tax_lines,*shipping_methods.adjustments,*shipping_address,*billing_address,*payment_collection,*payment_collection.payment_sessions,*credit_lines"
+  "id,customer_id,currency_code,email,region_id,+metadata,*region,+region.automatic_taxes,total,subtotal,tax_total,discount_total,discount_subtotal,item_total,item_subtotal,item_tax_total,shipping_total,shipping_subtotal,shipping_tax_total,shipping_discount_total,original_total,original_tax_total,original_item_total,original_shipping_total,*items,+items.total,+items.subtotal,+items.tax_total,+items.is_tax_inclusive,*items.tax_lines,*items.adjustments,*items.product,*items.variant,+items.variant.inventory_quantity,+items.variant.manage_inventory,+items.variant.allow_backorder,+items.variant.product.shipping_profile.id,+items.variant.product.shipping_profile.type,*items.thumbnail,*items.metadata,*promotions,+promotions.is_tax_inclusive,*shipping_methods,+shipping_methods.name,+shipping_methods.tax_total,+shipping_methods.is_tax_inclusive,*shipping_methods.tax_lines,*shipping_methods.adjustments,*shipping_address,*billing_address,*payment_collection,*payment_collection.payment_sessions,*credit_lines"
 const FULFILLMENT_OPTION_FIELDS =
   "+service_zone.fulfillment_set.type,+service_zone.fulfillment_set.location.id,+service_zone.fulfillment_set.location.name,+service_zone.fulfillment_set.location.address.*"
 
@@ -521,6 +528,8 @@ export async function setShippingMethods({
     selectedProfiles.add(group.profileId)
   }
 
+  const pendingShippingCodes = listPendingShippingPromoCodes(cart.metadata)
+
   return sdk.client
     .fetch<HttpTypes.StoreCartResponse>(`/store/carts/${cartId}/shipping-methods`, {
       method: "POST",
@@ -531,6 +540,32 @@ export async function setShippingMethods({
     })
     .then(async (response) => {
       await calculateCartTaxesWhenReady(response.cart)
+
+      if (pendingShippingCodes.length > 0) {
+        const desiredCodes = [
+          ...listManualPromotionCodes(response.cart?.promotions),
+          ...pendingShippingCodes,
+        ]
+        try {
+          await applyPromotions(desiredCodes)
+        } catch {
+          // Shipping selection must succeed even if a deferred coupon no longer qualifies.
+          await persistPendingShippingPromoCodes(
+            cartId,
+            {
+              ...(cart.metadata && typeof cart.metadata === "object"
+                ? cart.metadata
+                : {}),
+              ...(response.cart?.metadata &&
+              typeof response.cart.metadata === "object"
+                ? response.cart.metadata
+                : {}),
+            },
+            []
+          )
+        }
+      }
+
       await revalidateCartData()
       return retrieveCart(cartId)
     })
@@ -562,7 +597,14 @@ export async function initiatePaymentSession(
     })
 }
 
-export async function applyPromotions(codes: string[]) {
+export type ApplyPromotionsResult = {
+  cart: HttpTypes.StoreCart
+  deferredShipping: boolean
+}
+
+export async function applyPromotions(
+  codes: string[]
+): Promise<ApplyPromotionsResult> {
   const cartId = await getCartId()
   const promoCodes = normalizePromotionCodes(codes)
 
@@ -574,29 +616,93 @@ export async function applyPromotions(codes: string[]) {
     ...(await getAuthHeaders()),
   }
 
+  const existingCart = await retrieveCart(cartId)
+
   return sdk.store.cart
     .update(cartId, { promo_codes: promoCodes }, {}, headers)
     .then(async (response) => {
-      const updatedCart =
-        response?.cart ?? (await retrieveCart(cartId, "*promotions"))
-      const appliedCodes =
-        updatedCart?.promotions
-          ?.map((promotion) => promotion.code)
-          .filter((code): code is string => Boolean(code))
-          .map((code) => code.toUpperCase()) ?? []
+      let updatedCart =
+        response?.cart ??
+        (await retrieveCart(cartId, `${CART_TOTAL_FIELDS},*promotions`))
+
+      if (!updatedCart) {
+        throw new Error("Could not refresh cart after applying promotions.")
+      }
+
+      const appliedManualCodes = listManualPromotionCodes(updatedCart.promotions)
       const missingCodes = promoCodes.filter(
-        (code) => !appliedCodes.includes(code.toUpperCase())
+        (code) => !appliedManualCodes.includes(code)
       )
 
+      let pendingShippingCodes: string[] = []
+
       if (missingCodes.length > 0) {
-        throw new Error(
-          missingCodes.length === 1
-            ? "This coupon code is invalid or not eligible for your cart."
-            : "One or more coupon codes are invalid or not eligible for your cart."
+        const hasShippingMethod = Boolean(updatedCart.shipping_methods?.length)
+
+        if (hasShippingMethod) {
+          throw new Error(
+            missingCodes.length === 1
+              ? "This coupon code is invalid or not eligible for your cart."
+              : "One or more coupon codes are invalid or not eligible for your cart."
+          )
+        }
+
+        const shippingPromoCodes = await classifyShippingPromoCodes(
+          cartId,
+          missingCodes,
+          headers
+        )
+        const unrecognized = missingCodes.filter(
+          (code) => !shippingPromoCodes.includes(code)
+        )
+
+        if (unrecognized.length > 0) {
+          throw new Error(
+            unrecognized.length === 1
+              ? "This coupon code is invalid or not eligible for your cart."
+              : "One or more coupon codes are invalid or not eligible for your cart."
+          )
+        }
+
+        pendingShippingCodes = shippingPromoCodes
+      }
+
+      const previousPending = listPendingShippingPromoCodes({
+        ...(existingCart?.metadata && typeof existingCart.metadata === "object"
+          ? existingCart.metadata
+          : {}),
+        ...(updatedCart.metadata && typeof updatedCart.metadata === "object"
+          ? updatedCart.metadata
+          : {}),
+      })
+
+      // Drop codes that are now applied so stale pending metadata cannot linger.
+      const appliedSet = new Set(appliedManualCodes)
+      pendingShippingCodes = pendingShippingCodes.filter(
+        (code) => !appliedSet.has(code)
+      )
+
+      if (!samePromotionCodeSet(previousPending, pendingShippingCodes)) {
+        updatedCart = await persistPendingShippingPromoCodes(
+          cartId,
+          {
+            ...(existingCart?.metadata &&
+            typeof existingCart.metadata === "object"
+              ? existingCart.metadata
+              : {}),
+            ...(updatedCart.metadata && typeof updatedCart.metadata === "object"
+              ? updatedCart.metadata
+              : {}),
+          },
+          pendingShippingCodes
         )
       }
 
-      return refreshCartAfterMutation(cartId)
+      const cart = await refreshCartAfterMutation(cartId)
+      return {
+        cart,
+        deferredShipping: pendingShippingCodes.length > 0,
+      }
     })
     .catch((error) => {
       throw safePromotionError(error)
@@ -604,15 +710,27 @@ export async function applyPromotions(codes: string[]) {
 }
 
 export type PromotionActionResult =
-  | { success: true; error: null; cart: HttpTypes.StoreCart | null }
+  | {
+      success: true
+      error: null
+      cart: HttpTypes.StoreCart | null
+      deferredShipping: boolean
+      message: string | null
+    }
   | { success: false; error: string }
 
 export async function applyPromotionsSafe(
   codes: string[]
 ): Promise<PromotionActionResult> {
   try {
-    const cart = await applyPromotions(codes)
-    return { success: true, error: null, cart }
+    const result = await applyPromotions(codes)
+    return {
+      success: true,
+      error: null,
+      cart: result.cart,
+      deferredShipping: result.deferredShipping,
+      message: result.deferredShipping ? DEFERRED_SHIPPING_PROMO_MESSAGE : null,
+    }
   } catch (error) {
     const safeError = safePromotionError(error)
     return {
@@ -620,6 +738,59 @@ export async function applyPromotionsSafe(
       error: safeError.message || "This promotion could not be applied to your cart.",
     }
   }
+}
+
+async function classifyShippingPromoCodes(
+  cartId: string,
+  codes: string[],
+  headers: Record<string, string>
+) {
+  if (!codes.length) {
+    return [] as string[]
+  }
+
+  try {
+    const response = await sdk.client.fetch<{
+      success?: boolean
+      data?: { shipping_promo_codes?: string[] }
+    }>(`/store/cba/v1/carts/${cartId}/promotions/classify-shipping`, {
+      method: "POST",
+      body: { codes },
+      headers,
+      cache: "no-store",
+    })
+
+    const shippingCodes = response?.data?.shipping_promo_codes
+    if (!Array.isArray(shippingCodes)) {
+      return [] as string[]
+    }
+
+    return shippingCodes
+      .filter((code): code is string => typeof code === "string" && Boolean(code))
+      .map((code) => code.toUpperCase())
+  } catch {
+    return [] as string[]
+  }
+}
+
+async function persistPendingShippingPromoCodes(
+  cartId: string,
+  metadata: HttpTypes.StoreCart["metadata"],
+  pendingCodes: string[]
+) {
+  const headers = {
+    ...(await getAuthHeaders()),
+  }
+  const nextMetadata = buildPendingShippingPromoMetadata(metadata, pendingCodes)
+
+  const { cart } = await sdk.store.cart.update(
+    cartId,
+    { metadata: nextMetadata },
+    {},
+    headers
+  )
+
+  return cart
 }
 
 export async function applyGiftCard(code: string) {

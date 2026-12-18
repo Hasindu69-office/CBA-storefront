@@ -9,8 +9,9 @@ import {
 import { notify } from "@lib/notifications"
 import {
   hasAutomaticPromotions,
-  listAllPromotionCodes,
+  listAllCustomerPromotionCodes,
   listManualPromotionCodes,
+  listVisiblePendingShippingPromoCodes,
   manualCodesWithNewCoupon,
   manualCodesWithoutCoupon,
 } from "@lib/util/coupon-promotions"
@@ -366,7 +367,10 @@ function SideCartDrawer({
   }
 
   const applyCoupon = (code: string) => {
-    const allPromotionCodes = listAllPromotionCodes(cart?.promotions)
+    const allPromotionCodes = listAllCustomerPromotionCodes(
+      cart?.promotions,
+      cart?.metadata
+    )
     const result = validatePromotionCode(code, allPromotionCodes)
     const normalizedCode = result.code
 
@@ -382,7 +386,11 @@ function SideCartDrawer({
       notify.loading("Applying coupon...", { id: toastId })
       try {
         const applyResult = await applyPromotionsSafe(
-          manualCodesWithNewCoupon(cart?.promotions, normalizedCode)
+          manualCodesWithNewCoupon(
+            cart?.promotions,
+            normalizedCode,
+            cart?.metadata
+          )
         )
         if (!applyResult.success) {
           setCouponError(applyResult.error)
@@ -394,7 +402,10 @@ function SideCartDrawer({
         onCartUpdated(applyResult.cart)
         notifyCartUpdated(applyResult.cart)
         router.refresh()
-        notify.success("Coupon applied.", { id: toastId })
+        notify.success(
+          applyResult.message ?? "Coupon applied.",
+          { id: toastId }
+        )
       } catch (error) {
         notify.error(error, "Could not apply coupon.", { id: toastId })
         setCouponError(
@@ -411,7 +422,7 @@ function SideCartDrawer({
       notify.loading("Removing coupon...", { id: toastId })
       try {
         const removeResult = await applyPromotionsSafe(
-          manualCodesWithoutCoupon(cart?.promotions, code)
+          manualCodesWithoutCoupon(cart?.promotions, code, cart?.metadata)
         )
         if (!removeResult.success) {
           setCouponError(removeResult.error)
@@ -504,6 +515,7 @@ function SideCartDrawer({
             <FreeShippingStrip cart={cart} shippingOptions={shippingOptions} />
             <SideCartCouponForm
               promotions={cart.promotions ?? []}
+              metadata={cart.metadata}
               disabled={isMutating}
               error={couponError}
               onApply={applyCoupon}
@@ -828,6 +840,7 @@ function FreeShippingStrip({
 
 function SideCartCouponForm({
   promotions,
+  metadata,
   disabled,
   error,
   onApply,
@@ -835,6 +848,7 @@ function SideCartCouponForm({
   isPending,
 }: {
   promotions: CartPromotion[]
+  metadata?: HttpTypes.StoreCart["metadata"]
   disabled: boolean
   error: string | null
   onApply: (code: string) => void
@@ -844,7 +858,15 @@ function SideCartCouponForm({
   const [code, setCode] = useState("")
   const [localError, setLocalError] = useState<string | null>(null)
   const manualPromotionCodes = listManualPromotionCodes(promotions)
-  const allPromotionCodes = listAllPromotionCodes(promotions)
+  const pendingShippingCodes = listVisiblePendingShippingPromoCodes(
+    promotions,
+    metadata
+  )
+  const customerCouponCodes = [
+    ...manualPromotionCodes,
+    ...pendingShippingCodes,
+  ]
+  const allPromotionCodes = listAllCustomerPromotionCodes(promotions, metadata)
   const automaticPromotions = hasAutomaticPromotions(promotions)
   const displayError = error ?? localError
 
@@ -857,7 +879,7 @@ function SideCartCouponForm({
       return
     }
 
-    if (manualPromotionCodes.length >= PROMOTION_CODE_MAX_COUNT) {
+    if (customerCouponCodes.length >= PROMOTION_CODE_MAX_COUNT) {
       setLocalError(
         `You can apply up to ${PROMOTION_CODE_MAX_COUNT} coupon codes.`
       )
@@ -914,7 +936,9 @@ function SideCartCouponForm({
         </button>
       </div>
 
-      {(manualPromotionCodes.length > 0 || automaticPromotions) && (
+      {(manualPromotionCodes.length > 0 ||
+        pendingShippingCodes.length > 0 ||
+        automaticPromotions) && (
         <div
           className="mt-2 flex flex-wrap gap-2"
           aria-label="Applied promotions"
@@ -932,6 +956,23 @@ function SideCartCouponForm({
               <Trash className="h-4 w-4" />
             </button>
           ))}
+          {pendingShippingCodes.map((promotionCode) => (
+            <button
+              key={`pending-${promotionCode}`}
+              type="button"
+              onClick={() => onRemove(promotionCode)}
+              disabled={disabled || isPending}
+              className="inline-flex min-h-8 items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-[11px] font-semibold text-[#333740] hover:border-amber-300 hover:text-[#111827] disabled:cursor-not-allowed disabled:opacity-60 small:text-[12px]"
+              aria-label={`Remove pending free shipping coupon ${promotionCode}`}
+              title="Applies after you choose a delivery method at checkout."
+            >
+              {promotionCode}
+              <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-amber-800">
+                Pending
+              </span>
+              <Trash className="h-4 w-4" />
+            </button>
+          ))}
           {automaticPromotions && (
             <span
               className="inline-flex min-h-8 items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-[11px] font-semibold text-emerald-700 small:text-[12px]"
@@ -944,6 +985,13 @@ function SideCartCouponForm({
             </span>
           )}
         </div>
+      )}
+
+      {pendingShippingCodes.length > 0 && (
+        <p className="mt-2 text-[11px] leading-4 text-[#7a8190]">
+          Free shipping coupon saved. It applies after you choose a delivery
+          method at checkout.
+        </p>
       )}
 
       {displayError && (
