@@ -10,6 +10,7 @@ import {
   hasAutomaticPromotions,
   listAllCustomerPromotionCodes,
   listManualPromotionCodes,
+  listVisiblePendingPaymentPromoCodes,
   listVisiblePendingShippingPromoCodes,
   manualCodesWithoutCoupon,
 } from "@lib/util/coupon-promotions"
@@ -33,6 +34,8 @@ type CartCouponFormProps = {
   disabled?: boolean
   variant?: CartCouponFormVariant
   className?: string
+  /** Shown under chips when a coupon was removed for the selected payment method. */
+  paymentPromotionNote?: string | null
 }
 
 function normalizeApplyResult(
@@ -74,6 +77,7 @@ export default function CartCouponForm({
   disabled = false,
   variant = "cart",
   className,
+  paymentPromotionNote = null,
 }: CartCouponFormProps) {
   const router = useRouter()
   const [code, setCode] = useState("")
@@ -86,8 +90,14 @@ export default function CartCouponForm({
     promotions,
     metadata
   )
+  const pendingPaymentCodes = listVisiblePendingPaymentPromoCodes(
+    promotions,
+    metadata
+  )
   const customerCouponCount =
-    manualPromotionCodes.length + pendingShippingCodes.length
+    manualPromotionCodes.length +
+    pendingShippingCodes.length +
+    pendingPaymentCodes.length
   const automaticPromotions = hasAutomaticPromotions(promotions)
   const isDisabled = disabled || isPending
 
@@ -165,8 +175,8 @@ export default function CartCouponForm({
         <p className="mt-0.5 text-[12px] text-[#7a8190]">
           Have a coupon? Enter it here. Store offers are applied automatically
           when eligible. Order-level coupons may replace an active store offer.
-          Free shipping coupons are saved now and apply after you choose
-          delivery.
+          Free shipping and payment-method coupons are saved now and apply
+          after you choose delivery or payment.
         </p>
       </div>
       <div className="flex h-12 overflow-hidden rounded-md border border-gray-200 bg-white shadow-[0_2px_8px_rgba(17,24,39,0.04)] focus-within:border-brand">
@@ -203,6 +213,7 @@ export default function CartCouponForm({
       </div>
       {(manualPromotionCodes.length > 0 ||
         pendingShippingCodes.length > 0 ||
+        pendingPaymentCodes.length > 0 ||
         automaticPromotions) && (
         <div className="mt-3 flex flex-wrap gap-2" aria-label="Applied promotions">
           {manualPromotionCodes.map((promotionCode) => (
@@ -221,7 +232,7 @@ export default function CartCouponForm({
           ))}
           {pendingShippingCodes.map((promotionCode) => (
             <button
-              key={`pending-${promotionCode}`}
+              key={`pending-shipping-${promotionCode}`}
               type="button"
               onClick={() => removeCode(promotionCode)}
               disabled={isDisabled}
@@ -232,6 +243,27 @@ export default function CartCouponForm({
               )}
               aria-label={`Remove pending free shipping coupon ${promotionCode}`}
               title="Applies after you choose a delivery method."
+            >
+              {promotionCode}
+              <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-amber-800">
+                Pending
+              </span>
+              <Trash size={14} />
+            </button>
+          ))}
+          {pendingPaymentCodes.map((promotionCode) => (
+            <button
+              key={`pending-payment-${promotionCode}`}
+              type="button"
+              onClick={() => removeCode(promotionCode)}
+              disabled={isDisabled}
+              className="inline-flex min-h-9 items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-1.5 text-[12px] font-semibold text-[#333740] hover:border-amber-300 disabled:cursor-not-allowed disabled:opacity-60"
+              data-testid={testId(
+                config.testIdPrefix,
+                "remove-pending-payment-discount-button"
+              )}
+              aria-label={`Remove pending payment coupon ${promotionCode}`}
+              title="Applies after you choose a payment method."
             >
               {promotionCode}
               <span className="rounded bg-white/80 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-amber-800">
@@ -257,6 +289,21 @@ export default function CartCouponForm({
         <p className="mt-2 text-[12px] text-[#7a8190]">
           Free shipping coupon saved. It applies after you choose a delivery
           method.
+        </p>
+      )}
+      {pendingPaymentCodes.length > 0 && (
+        <p className="mt-2 text-[12px] text-[#7a8190]">
+          Coupon saved. It applies after you choose a payment method.
+        </p>
+      )}
+      {variant === "checkout" && paymentPromotionNote && (
+        <p
+          className="mt-2 text-[12px] text-amber-800"
+          role="status"
+          aria-live="polite"
+          data-testid="checkout-payment-promotion-note"
+        >
+          {paymentPromotionNote}
         </p>
       )}
       {error && (

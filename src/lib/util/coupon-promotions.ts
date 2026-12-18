@@ -3,8 +3,17 @@ import { normalizePromotionCode } from "@lib/util/promotions"
 export const PENDING_SHIPPING_PROMO_CODES_KEY =
   "cba_pending_shipping_promo_codes" as const
 
+export const PENDING_PAYMENT_PROMO_CODES_KEY =
+  "cba_pending_payment_promo_codes" as const
+
+export const CART_CHECKOUT_PAYMENT_PROVIDER_KEY =
+  "cba_checkout_payment_provider_id" as const
+
 export const DEFERRED_SHIPPING_PROMO_MESSAGE =
   "Coupon saved. Free shipping applies after you choose a delivery method."
+
+export const DEFERRED_PAYMENT_PROMO_MESSAGE =
+  "Coupon saved. It applies after you choose a payment method."
 
 type PromotionLike = {
   code?: string | null
@@ -12,6 +21,11 @@ type PromotionLike = {
 }
 
 type CartMetadataLike = Record<string, unknown> | null | undefined
+
+type PaymentSessionLike = {
+  status?: string | null
+  provider_id?: string | null
+}
 
 /** Manual (customer-entered) promotion codes currently on the cart. */
 export function listManualPromotionCodes(
@@ -38,9 +52,11 @@ export function listAllPromotionCodes(
   )
 }
 
-/** Free-shipping codes saved on the cart before a shipping method exists. */
-export function listPendingShippingPromoCodes(metadata: CartMetadataLike) {
-  const raw = metadata?.[PENDING_SHIPPING_PROMO_CODES_KEY]
+function listPendingPromoCodesFromMetadata(
+  metadata: CartMetadataLike,
+  key: string
+) {
+  const raw = metadata?.[key]
   if (!Array.isArray(raw)) {
     return [] as string[]
   }
@@ -61,6 +77,22 @@ export function listPendingShippingPromoCodes(metadata: CartMetadataLike) {
   return codes
 }
 
+/** Free-shipping codes saved on the cart before a shipping method exists. */
+export function listPendingShippingPromoCodes(metadata: CartMetadataLike) {
+  return listPendingPromoCodesFromMetadata(
+    metadata,
+    PENDING_SHIPPING_PROMO_CODES_KEY
+  )
+}
+
+/** Payment-gated codes saved before a payment method is selected. */
+export function listPendingPaymentPromoCodes(metadata: CartMetadataLike) {
+  return listPendingPromoCodesFromMetadata(
+    metadata,
+    PENDING_PAYMENT_PROMO_CODES_KEY
+  )
+}
+
 /**
  * Pending free-shipping codes that are not already applied on the cart.
  * Hides stale metadata after a code has successfully attached.
@@ -76,8 +108,21 @@ export function listVisiblePendingShippingPromoCodes(
 }
 
 /**
+ * Pending payment-gated codes that are not already applied on the cart.
+ */
+export function listVisiblePendingPaymentPromoCodes(
+  promotions: PromotionLike[] | null | undefined,
+  metadata: CartMetadataLike
+) {
+  const applied = new Set(listManualPromotionCodes(promotions))
+  return listPendingPaymentPromoCodes(metadata).filter(
+    (code) => !applied.has(code)
+  )
+}
+
+/**
  * Customer-visible coupon codes: applied manual promotions plus deferred
- * free-shipping codes waiting for a shipping method.
+ * free-shipping and payment-gated codes.
  */
 export function listCustomerCouponCodes(
   promotions: PromotionLike[] | null | undefined,
@@ -88,6 +133,7 @@ export function listCustomerCouponCodes(
   for (const code of [
     ...listManualPromotionCodes(promotions),
     ...listPendingShippingPromoCodes(metadata),
+    ...listPendingPaymentPromoCodes(metadata),
   ]) {
     if (seen.has(code)) {
       continue
@@ -108,6 +154,7 @@ export function listAllCustomerPromotionCodes(
   for (const code of [
     ...listAllPromotionCodes(promotions),
     ...listPendingShippingPromoCodes(metadata),
+    ...listPendingPaymentPromoCodes(metadata),
   ]) {
     if (seen.has(code)) {
       continue
@@ -156,21 +203,101 @@ export function buildPendingShippingPromoMetadata(
   metadata: CartMetadataLike,
   pendingCodes: string[]
 ) {
+  return buildPendingPromoMetadata(
+    metadata,
+    PENDING_SHIPPING_PROMO_CODES_KEY,
+    pendingCodes
+  )
+}
+
+export function buildPendingPaymentPromoMetadata(
+  metadata: CartMetadataLike,
+  pendingCodes: string[]
+) {
+  return buildPendingPromoMetadata(
+    metadata,
+    PENDING_PAYMENT_PROMO_CODES_KEY,
+    pendingCodes
+  )
+}
+
+/** Merge shipping + payment pending metadata updates into one cart payload. */
+export function buildPendingPromoCodesMetadata(
+  metadata: CartMetadataLike,
+  pendingShippingCodes: string[],
+  pendingPaymentCodes: string[]
+) {
+  return buildPendingPaymentPromoMetadata(
+    buildPendingShippingPromoMetadata(metadata, pendingShippingCodes),
+    pendingPaymentCodes
+  )
+}
+
+function buildPendingPromoMetadata(
+  metadata: CartMetadataLike,
+  key: string,
+  pendingCodes: string[]
+) {
   const nextMetadata: Record<string, unknown> = {
     ...(metadata && typeof metadata === "object" ? metadata : {}),
   }
-  const normalized = listPendingShippingPromoCodes({
-    [PENDING_SHIPPING_PROMO_CODES_KEY]: pendingCodes,
-  })
+  const normalized = listPendingPromoCodesFromMetadata(
+    { [key]: pendingCodes },
+    key
+  )
 
   // Medusa merges cart metadata. Omitting a key keeps the old value — use null to clear.
   if (normalized.length === 0) {
-    nextMetadata[PENDING_SHIPPING_PROMO_CODES_KEY] = null
+    nextMetadata[key] = null
   } else {
-    nextMetadata[PENDING_SHIPPING_PROMO_CODES_KEY] = normalized
+    nextMetadata[key] = normalized
   }
 
   return nextMetadata
+}
+
+/**
+ * True when checkout already has an intended or pending payment provider.
+ * Used to decide whether payment-gated coupons should defer or fail.
+ */
+export function cartHasSelectedPaymentProvider(cart: {
+  metadata?: CartMetadataLike
+  payment_collection?: {
+    payment_sessions?: PaymentSessionLike[] | null
+  } | null
+} | null | undefined) {
+  if (!cart) {
+    return false
+  }
+  const meta = cart.metadata?.[CART_CHECKOUT_PAYMENT_PROVIDER_KEY]
+  if (typeof meta === "string" && meta.trim()) {
+    return true
+  }
+  const sessions = cart.payment_collection?.payment_sessions
+  if (!Array.isArray(sessions)) {
+    return false
+  }
+  return sessions.some(
+    (session) =>
+      String(session?.status ?? "") === "pending" &&
+      Boolean(String(session?.provider_id ?? "").trim())
+  )
+}
+
+export function deferredPromotionSuccessMessage(input: {
+  deferredShipping: boolean
+  deferredPayment: boolean
+}) {
+  if (input.deferredPayment && input.deferredShipping) {
+    return "Coupon saved. It applies after you choose delivery and payment."
+  }
+  if (input.deferredPayment) {
+    return DEFERRED_PAYMENT_PROMO_MESSAGE
+  }
+  if (input.deferredShipping) {
+    return DEFERRED_SHIPPING_PROMO_MESSAGE
+  }
+  return null
 }
 
 export function samePromotionCodeSet(left: string[], right: string[]) {

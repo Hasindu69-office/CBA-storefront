@@ -11,6 +11,7 @@ import ErrorMessage from "../error-message"
 import { SubmitButton } from "../submit-button"
 import {
   listAllCustomerPromotionCodes,
+  listVisiblePendingPaymentPromoCodes,
   listVisiblePendingShippingPromoCodes,
   manualCodesWithNewCoupon,
   manualCodesWithoutCoupon,
@@ -34,6 +35,10 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
 
   const { promotions = [] } = cart
   const pendingShippingCodes = listVisiblePendingShippingPromoCodes(
+    promotions,
+    cart.metadata
+  )
+  const pendingPaymentCodes = listVisiblePendingPaymentPromoCodes(
     promotions,
     cart.metadata
   )
@@ -135,6 +140,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
 
         {(manualPromotions.length > 0 ||
           pendingShippingCodes.length > 0 ||
+          pendingPaymentCodes.length > 0 ||
           hasAutomaticPromotions) && (
           <div className="w-full flex items-center">
             <div className="flex flex-col w-full">
@@ -194,7 +200,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
               })}
               {pendingShippingCodes.map((promotionCode) => (
                 <div
-                  key={`pending-${promotionCode}`}
+                  key={`pending-shipping-${promotionCode}`}
                   className="flex items-center justify-between w-full max-w-full mb-2"
                   data-testid="discount-row"
                 >
@@ -214,6 +220,32 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
                     <Trash size={14} />
                     <span className="sr-only">
                       Remove pending free shipping coupon
+                    </span>
+                  </button>
+                </div>
+              ))}
+              {pendingPaymentCodes.map((promotionCode) => (
+                <div
+                  key={`pending-payment-${promotionCode}`}
+                  className="flex items-center justify-between w-full max-w-full mb-2"
+                  data-testid="discount-row"
+                >
+                  <Text className="flex gap-x-2 items-center txt-small-plus w-4/5 pr-1">
+                    <Badge color="grey" size="small">
+                      {promotionCode}
+                    </Badge>
+                    <span className="text-ui-fg-muted">
+                      Applies after payment is selected
+                    </span>
+                  </Text>
+                  <button
+                    className="flex items-center"
+                    onClick={() => removePromotionCode(promotionCode)}
+                    data-testid="remove-pending-payment-discount-button"
+                  >
+                    <Trash size={14} />
+                    <span className="sr-only">
+                      Remove pending payment coupon
                     </span>
                   </button>
                 </div>
