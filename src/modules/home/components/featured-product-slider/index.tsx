@@ -11,7 +11,10 @@ import type { KokoCheckoutBranding } from "@lib/data/koko-branding"
 import { addToCart } from "@lib/data/cart"
 import { notify } from "@lib/notifications"
 import { convertToLocale } from "@lib/util/money"
-import { kokoInstallmentCardLabelFromAmount } from "@lib/util/koko-installments"
+import {
+  kokoBaseAmount,
+  kokoInstallmentCardLabelFromAmount,
+} from "@lib/util/koko-installments"
 import { openSideCart } from "@lib/util/side-cart-event"
 import {
   buildSingleProductParams,
@@ -616,7 +619,10 @@ const ProductCardPrice = ({
       : null
   const kokoInstallment = kokoAvailable
     ? kokoInstallmentCardLabelFromAmount(
-        product.price.calculated_amount,
+        kokoBaseAmount(
+          product.price.calculated_amount,
+          product.price.koko_calculated_amount
+        ),
         product.price.currency_code
       )
     : null

@@ -12,6 +12,11 @@ export type VariantPrice = {
   calculated_price: string
   original_price_number: number
   original_price: string
+  /**
+   * Amount used for the KOKO "3 x" label: the price with only KOKO-eligible
+   * catalog promotions applied. Falls back to `calculated_price_number`.
+   */
+  koko_price_number?: number
   currency_code: string
   price_type: string
   percentage_diff: string

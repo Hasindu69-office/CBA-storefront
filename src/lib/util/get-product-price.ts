@@ -10,7 +10,8 @@ export type CatalogPromotionPriceOptions = {
 
 export const getPricesForVariant = (
   variant: any,
-  catalogPromotion?: CatalogPromotionPriceOptions
+  catalogPromotion?: CatalogPromotionPriceOptions,
+  kokoCatalogPromotion?: CatalogPromotionPriceOptions
 ) => {
   if (
     typeof variant?.calculated_price?.calculated_amount !== "number" ||
@@ -40,7 +41,29 @@ export const getPricesForVariant = (
     ? "sale"
     : variant.calculated_price.calculated_price?.price_list_type
 
+  // KOKO label amount: same stacking, but only with promotions that still apply
+  // when paying with KOKO. Only set when the caller supplies KOKO adjustments.
+  const kokoAdjusted = kokoCatalogPromotion
+    ? applyCatalogPromotionsToAmounts(
+        {
+          calculated_amount: variant.calculated_price.calculated_amount,
+          original_amount:
+            typeof variant.calculated_price.original_amount === "number"
+              ? variant.calculated_price.original_amount
+              : null,
+          currency_code: currencyCode,
+        },
+        {
+          percentages: kokoCatalogPromotion.percentages ?? [],
+          fixed_amounts: kokoCatalogPromotion.fixed_amounts ?? [],
+        }
+      )
+    : null
+
   return {
+    ...(kokoAdjusted
+      ? { koko_price_number: kokoAdjusted.calculated_amount }
+      : {}),
     calculated_price_number: adjusted.calculated_amount,
     calculated_price: convertToLocale({
       amount: adjusted.calculated_amount,
@@ -70,10 +93,13 @@ export function getProductPrice({
   product,
   variantId,
   catalogPromotion,
+  kokoCatalogPromotion,
 }: {
   product: HttpTypes.StoreProduct
   variantId?: string
   catalogPromotion?: CatalogPromotionPriceOptions
+  /** Promotions that still apply when paying with KOKO (see koko block of the catalog promotions API). */
+  kokoCatalogPromotion?: CatalogPromotionPriceOptions
 }) {
   if (!product || !product.id) {
     throw new Error("No product provided")
@@ -87,7 +113,11 @@ export function getProductPrice({
     const priced = product.variants
       .map((variant: any) => ({
         variant,
-        price: getPricesForVariant(variant, catalogPromotion),
+        price: getPricesForVariant(
+          variant,
+          catalogPromotion,
+          kokoCatalogPromotion
+        ),
       }))
       .filter(
         (entry) =>
@@ -117,7 +147,7 @@ export function getProductPrice({
       return null
     }
 
-    return getPricesForVariant(variant, catalogPromotion)
+    return getPricesForVariant(variant, catalogPromotion, kokoCatalogPromotion)
   }
 
   return {

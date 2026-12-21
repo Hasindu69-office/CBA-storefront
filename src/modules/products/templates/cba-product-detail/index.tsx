@@ -27,7 +27,10 @@ import {
   visibleProductOptions,
   visibleVariantTitle,
 } from "@lib/util/product-options"
-import { kokoInstallmentCardLabelFromAmount } from "@lib/util/koko-installments"
+import {
+  kokoBaseAmount,
+  kokoInstallmentCardLabelFromAmount,
+} from "@lib/util/koko-installments"
 import { convertToLocale } from "@lib/util/money"
 import { normalizeEmail, validateEmail } from "@lib/util/storefront-form-validation"
 import { openSideCart } from "@lib/util/side-cart-event"
@@ -90,6 +93,8 @@ type CbaProductDetailProps = {
   /** Active automatic promotions for catalog display (server-fetched). */
   catalogPromotionPercentages?: number[]
   catalogPromotionFixedAmounts?: number[]
+  /** Subset of promotions that still apply when paying with KOKO. */
+  kokoCatalogPromotion?: { percentages: number[]; fixed_amounts: number[] }
 }
 
 type ActionState = {
@@ -146,6 +151,7 @@ export default function CbaProductDetail({
   signedIn,
   catalogPromotionPercentages = [],
   catalogPromotionFixedAmounts = [],
+  kokoCatalogPromotion,
 }: CbaProductDetailProps) {
   const galleryImages = images.length ? images : product.thumbnail
     ? [{ id: "thumbnail", url: product.thumbnail } as HttpTypes.StoreProductImage]
@@ -246,6 +252,7 @@ export default function CbaProductDetail({
       percentages: catalogPromotionPercentages,
       fixed_amounts: catalogPromotionFixedAmounts,
     },
+    kokoCatalogPromotion,
   })
   const price = selectedVariant
     ? selectedPrice.variantPrice
@@ -258,7 +265,10 @@ export default function CbaProductDetail({
   const kokoInstallment =
     kokoAvailable && inStock && isValidVariant
       ? kokoInstallmentCardLabelFromAmount(
-          price?.calculated_price_number,
+          kokoBaseAmount(
+            price?.calculated_price_number,
+            price?.koko_price_number
+          ),
           price?.currency_code
         )
       : null

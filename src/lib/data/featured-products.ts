@@ -27,6 +27,8 @@ export type FeaturedProductCard = {
     discount_percentage: number | null
     sale_starts_at?: string | null
     sale_ends_at?: string | null
+    /** Amount for the KOKO "3 x" label when promotions excluding KOKO apply. */
+    koko_calculated_amount?: number | null
     tax_inclusive: boolean | null
     status: "available" | "unavailable" | "context_required" | "error"
     reason: string | null
