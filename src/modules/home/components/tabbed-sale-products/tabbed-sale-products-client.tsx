@@ -5,7 +5,10 @@ import type { ReactNode } from "react"
 import Image from "next/image"
 import Link from "next/link"
 import type { KokoCheckoutBranding } from "@lib/data/koko-branding"
-import { kokoInstallmentCardLabelFromAmount } from "@lib/util/koko-installments"
+import {
+  kokoBaseAmount,
+  kokoInstallmentCardLabelFromAmount,
+} from "@lib/util/koko-installments"
 
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import KokoCardPaymentLine from "@modules/common/components/koko-card-payment-line"
@@ -266,7 +269,10 @@ function FeaturedPrice({
   }
   const kokoInstallment = kokoAvailable
     ? kokoInstallmentCardLabelFromAmount(
-        product.price.calculated_amount,
+        kokoBaseAmount(
+          product.price.calculated_amount,
+          product.price.koko_calculated_amount
+        ),
         product.price.currency_code
       )
     : null

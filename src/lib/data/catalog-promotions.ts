@@ -6,6 +6,14 @@ import { PUBLIC_CACHE_TAGS, publicContentFetchOptions } from "./public-cache"
 export type CatalogActivePromotions = {
   percentages: number[]
   fixed_amounts: number[]
+  /**
+   * Subset that still applies when paying with KOKO (promotions whose Payment
+   * Method rule excludes KOKO are left out).
+   */
+  koko: {
+    percentages: number[]
+    fixed_amounts: number[]
+  }
   ends_at: string | null
 }
 
@@ -15,6 +23,10 @@ type CatalogActivePromotionsResponse =
       data: {
         percentages?: number[]
         fixed_amounts?: number[]
+        koko?: {
+          percentages?: number[]
+          fixed_amounts?: number[]
+        }
         ends_at?: string | null
       }
     }
@@ -26,7 +38,29 @@ type CatalogActivePromotionsResponse =
 const EMPTY: CatalogActivePromotions = {
   percentages: [],
   fixed_amounts: [],
+  koko: { percentages: [], fixed_amounts: [] },
   ends_at: null,
+}
+
+function sanitizePercentages(values: unknown): number[] {
+  return Array.isArray(values)
+    ? values.filter(
+        (value): value is number =>
+          typeof value === "number" &&
+          Number.isFinite(value) &&
+          value > 0 &&
+          value <= 100
+      )
+    : []
+}
+
+function sanitizeFixedAmounts(values: unknown): number[] {
+  return Array.isArray(values)
+    ? values.filter(
+        (value): value is number =>
+          typeof value === "number" && Number.isInteger(value) && value > 0
+      )
+    : []
 }
 
 /**
@@ -65,28 +99,24 @@ export async function retrieveActiveCatalogPromotions(input?: {
       return EMPTY
     }
 
-    const percentages = Array.isArray(payload.data?.percentages)
-      ? payload.data.percentages.filter(
-          (value) =>
-            typeof value === "number" &&
-            Number.isFinite(value) &&
-            value > 0 &&
-            value <= 100
-        )
-      : []
+    const percentages = sanitizePercentages(payload.data?.percentages)
+    const fixedAmounts = sanitizeFixedAmounts(payload.data?.fixed_amounts)
 
-    const fixedAmounts = Array.isArray(payload.data?.fixed_amounts)
-      ? payload.data.fixed_amounts.filter(
-          (value) =>
-            typeof value === "number" &&
-            Number.isInteger(value) &&
-            value > 0
-        )
-      : []
+    // Older backends do not send a `koko` block: fall back to the main
+    // adjustments so the KOKO label keeps its previous behaviour.
+    const kokoPayload = payload.data?.koko
+    const koko =
+      kokoPayload && typeof kokoPayload === "object"
+        ? {
+            percentages: sanitizePercentages(kokoPayload.percentages),
+            fixed_amounts: sanitizeFixedAmounts(kokoPayload.fixed_amounts),
+          }
+        : { percentages, fixed_amounts: fixedAmounts }
 
     return {
       percentages,
       fixed_amounts: fixedAmounts,
+      koko,
       ends_at:
         typeof payload.data?.ends_at === "string" ? payload.data.ends_at : null,
     }

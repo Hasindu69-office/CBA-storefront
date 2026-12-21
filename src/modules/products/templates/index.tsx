@@ -102,6 +102,7 @@ export default async function ProductTemplate({
         signedIn={Boolean(customer)}
         catalogPromotionPercentages={catalogPromotions.percentages}
         catalogPromotionFixedAmounts={catalogPromotions.fixed_amounts}
+        kokoCatalogPromotion={catalogPromotions.koko}
       />
     </WishlistProductProvider>
   )

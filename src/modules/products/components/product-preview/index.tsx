@@ -6,7 +6,10 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import Thumbnail from "../thumbnail"
 import PreviewPrice from "./price"
 import type { VariantPrice } from "types/global"
-import { kokoInstallmentCardLabelFromAmount } from "@lib/util/koko-installments"
+import {
+  kokoBaseAmount,
+  kokoInstallmentCardLabelFromAmount,
+} from "@lib/util/koko-installments"
 import {
   retrieveKokoCheckoutBranding,
   retrieveKokoPaymentAvailability,
@@ -19,12 +22,15 @@ export default async function ProductPreview({
   region,
   catalogPromotionPercentages,
   catalogPromotionFixedAmounts,
+  kokoCatalogPromotion,
 }: {
   product: HttpTypes.StoreProduct
   isFeatured?: boolean
   region: HttpTypes.StoreRegion
   catalogPromotionPercentages?: number[]
   catalogPromotionFixedAmounts?: number[]
+  /** Promotions that still apply with KOKO. Defaults to the provided/active adjustments. */
+  kokoCatalogPromotion?: { percentages: number[]; fixed_amounts: number[] }
 }) {
   const hasProvidedAdjustments =
     catalogPromotionPercentages !== undefined ||
@@ -36,6 +42,10 @@ export default async function ProductPreview({
       ? Promise.resolve({
           percentages: catalogPromotionPercentages ?? [],
           fixed_amounts: catalogPromotionFixedAmounts ?? [],
+          koko: kokoCatalogPromotion ?? {
+            percentages: catalogPromotionPercentages ?? [],
+            fixed_amounts: catalogPromotionFixedAmounts ?? [],
+          },
         })
       : retrieveActiveCatalogPromotions({
           region_id: region.id,
@@ -52,11 +62,15 @@ export default async function ProductPreview({
       percentages: catalogPromotions.percentages,
       fixed_amounts: catalogPromotions.fixed_amounts,
     },
+    kokoCatalogPromotion: catalogPromotions.koko,
   })
   const kokoInstallment =
     kokoAvailable && isProductPurchasable(product)
       ? kokoInstallmentCardLabelFromAmount(
-          cheapestPrice?.calculated_price_number,
+          kokoBaseAmount(
+            cheapestPrice?.calculated_price_number,
+            cheapestPrice?.koko_price_number
+          ),
           cheapestPrice?.currency_code
         )
       : null

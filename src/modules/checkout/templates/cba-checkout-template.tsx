@@ -333,6 +333,16 @@ export default function CbaCheckoutTemplate({
   const [addressFormError, setAddressFormError] = useState<string | null>(null)
   const [checkoutValidationPopup, setCheckoutValidationPopup] =
     useState<CheckoutValidationPopupState | null>(null)
+  const [paymentPromotionPopup, setPaymentPromotionPopup] = useState<
+    string | null
+  >(null)
+
+  // Shown only after the customer picks a payment method that drops a coupon.
+  // Missing-field validation takes priority so two modals never stack.
+  const showPaymentPromotionPopup = useCallback((message: string | null) => {
+    const text = String(message ?? "").trim()
+    setPaymentPromotionPopup(text || null)
+  }, [])
 
   const metaCheckoutLines = useMemo(
     () => linesFromCartLikeItems(cart.items),
@@ -513,6 +523,7 @@ export default function CbaCheckoutTemplate({
             setSelectedInstallment={setSelectedInstallment}
             setCardComplete={setCardComplete}
             setPaymentPromotionNote={setPaymentPromotionNote}
+            onPaymentPromotionRemoved={showPaymentPromotionPopup}
             isSavingCheckoutDetails={isSavingCheckoutDetails}
             saveCurrentCheckoutDetails={saveCurrentCheckoutDetails}
             webxpayBranding={webxpayBranding}
@@ -559,6 +570,15 @@ export default function CbaCheckoutTemplate({
           onReview={reviewCheckoutValidationFields}
         />
       )}
+      {paymentPromotionPopup && !checkoutValidationPopup && (
+        <CheckoutValidationPopup
+          idPrefix="checkout-payment-promotion"
+          title="Promotion not available"
+          buttonLabel="Got it"
+          message={paymentPromotionPopup}
+          onReview={() => setPaymentPromotionPopup(null)}
+        />
+      )}
     </div>
   )
 }
@@ -566,9 +586,15 @@ export default function CbaCheckoutTemplate({
 function CheckoutValidationPopup({
   message,
   onReview,
+  title = "Complete the required details",
+  buttonLabel = "Review fields",
+  idPrefix = "checkout-validation",
 }: {
   message: string
   onReview: () => void
+  title?: string
+  buttonLabel?: string
+  idPrefix?: string
 }) {
   const [isVisible, setIsVisible] = useState(false)
   const closeTimerRef = useRef<number | null>(null)
@@ -601,8 +627,8 @@ function CheckoutValidationPopup({
       <div
         role="dialog"
         aria-modal="true"
-        aria-labelledby="checkout-validation-title"
-        aria-describedby="checkout-validation-description"
+        aria-labelledby={`${idPrefix}-title`}
+        aria-describedby={`${idPrefix}-description`}
         onKeyDown={(event) => {
           if (event.key === "Escape") closePopup()
           if (event.key === "Tab") {
@@ -625,13 +651,13 @@ function CheckoutValidationPopup({
           </span>
           <div className="min-w-0">
             <h2
-              id="checkout-validation-title"
+              id={`${idPrefix}-title`}
               className="text-lg font-bold text-[#252a33]"
             >
-              Complete the required details
+              {title}
             </h2>
             <p
-              id="checkout-validation-description"
+              id={`${idPrefix}-description`}
               className="mt-2 text-sm leading-6 text-[#5f6878]"
             >
               {message}
@@ -644,7 +670,7 @@ function CheckoutValidationPopup({
           onClick={closePopup}
           className="mt-5 flex h-11 w-full items-center justify-center rounded-md bg-brand px-4 text-sm font-bold text-white transition-colors hover:bg-brand-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-brand/35 focus-visible:ring-offset-2"
         >
-          Review fields
+          {buttonLabel}
         </button>
       </div>
     </div>
@@ -1419,15 +1445,6 @@ function DeliveryMethodSelector({
   )
 }
 
-function notifyPaymentPromotionRemoval(message: string | null | undefined) {
-  const text = String(message ?? "").trim()
-  if (!text) {
-    notify.dismiss("checkout-promo-payment")
-    return
-  }
-  notify.warning(text, { id: "checkout-promo-payment" })
-}
-
 function PaymentMethodSelector({
   cart,
   paymentMethods,
@@ -1436,6 +1453,7 @@ function PaymentMethodSelector({
   setSelectedInstallment,
   setCardComplete,
   setPaymentPromotionNote,
+  onPaymentPromotionRemoved,
   isSavingCheckoutDetails,
   saveCurrentCheckoutDetails,
   webxpayBranding,
@@ -1449,6 +1467,8 @@ function PaymentMethodSelector({
   setSelectedInstallment: (plan: SelectedInstallmentPlanSnapshot | null) => void
   setCardComplete: (complete: boolean) => void
   setPaymentPromotionNote: (message: string | null) => void
+  /** Called with the backend message when a coupon was dropped (or null to clear). */
+  onPaymentPromotionRemoved: (message: string | null) => void
   isSavingCheckoutDetails: boolean
   saveCurrentCheckoutDetails: () => Promise<string | null>
   webxpayBranding?: WebxpayCheckoutBranding | null
@@ -1553,7 +1573,7 @@ function PaymentMethodSelector({
               "A coupon was removed because it does not apply to this payment method."
             : null
         setPaymentPromotionNote(promoMessage)
-        notifyPaymentPromotionRemoval(promoMessage)
+        onPaymentPromotionRemoved(promoMessage)
         router.refresh()
       } catch (err) {
         setSelectedPaymentMethod(previousMethod)
@@ -1615,7 +1635,7 @@ function PaymentMethodSelector({
               "A coupon was removed because it does not apply to this payment method."
             : null
         setPaymentPromotionNote(promoMessage)
-        notifyPaymentPromotionRemoval(promoMessage)
+        onPaymentPromotionRemoved(promoMessage)
         router.refresh()
       } catch (err) {
         setSelectedPlanId(previousPlanId)
