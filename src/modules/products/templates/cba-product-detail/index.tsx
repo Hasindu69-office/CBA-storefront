@@ -4,6 +4,7 @@ import { addToCartSafe, getCartLineQuantity } from "@lib/data/cart"
 import { requestBackInStock } from "@lib/data/back-in-stock"
 import { executeRecaptcha } from "@lib/recaptcha-client"
 import { RECAPTCHA_FORM_FIELD } from "@lib/recaptcha"
+import StarRow from "@modules/common/components/star-row"
 import RecaptchaDisclosure from "@modules/common/components/recaptcha-disclosure"
 import { sdk } from "@lib/config"
 import {
@@ -554,7 +555,17 @@ export default function CbaProductDetail({
           <div className="min-w-0">
 
             <div className="flex items-center gap-2 text-xs">
-              <Stars rating={rating ?? 0} />
+              <span
+                role="img"
+                className="inline-flex"
+                aria-label={
+                  rating !== null && reviewCount > 0
+                    ? `${rating.toFixed(1)} out of 5 stars`
+                    : "No reviews yet"
+                }
+              >
+                <StarRow average={rating} count={reviewCount} />
+              </span>
               <span className="font-semibold">
                 {rating ? rating.toFixed(1) : "No"} Rating
               </span>
@@ -1696,22 +1707,6 @@ function InfoRow({ label, value }: { label: string; value?: string | number | nu
       <span className="font-bold text-gray-500">{label}</span>
       <span>{value}</span>
     </div>
-  )
-}
-
-function Stars({ rating }: { rating: number }) {
-  const rounded = Math.round(rating)
-  return (
-    <span className="inline-flex items-center gap-0.5 text-xs" aria-label={`${rating} out of 5 stars`}>
-      {Array.from({ length: 5 }).map((_, index) => (
-        <span
-          key={index}
-          className={index < rounded ? "text-brand" : "text-gray-300"}
-        >
-          ★
-        </span>
-      ))}
-    </span>
   )
 }
 

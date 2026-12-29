@@ -1,6 +1,5 @@
 "use client"
 
-import { useEffect, useState } from "react"
 import { ShoppingCartIcon } from "@modules/layout/components/cba-icons"
 
 type EcommerceLoaderProps = {
@@ -10,23 +9,6 @@ type EcommerceLoaderProps = {
 export default function EcommerceLoader({
   label = "Loading store",
 }: EcommerceLoaderProps) {
-  const [progress, setProgress] = useState(0)
-
-  useEffect(() => {
-    const progressTimer = window.setInterval(() => {
-      setProgress((currentProgress) => {
-        if (currentProgress >= 100) {
-          window.clearInterval(progressTimer)
-          return 100
-        }
-
-        return Math.min(currentProgress + 5, 100)
-      })
-    }, 75)
-
-    return () => window.clearInterval(progressTimer)
-  }, [])
-
   return (
     <section
       className="fixed inset-0 z-[9999] flex h-screen w-screen items-center justify-center bg-white px-4 py-14 text-[#111820]"
@@ -51,14 +33,8 @@ export default function EcommerceLoader({
           </div>
         </div>
 
-        <p
-          className="mt-5 text-[13px] font-semibold uppercase tracking-normal text-[#ff5c0e]"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress}
-        >
-          {progress}% Loading
+        <p className="mt-5 text-[13px] font-semibold uppercase tracking-normal text-[#ff5c0e]">
+          Loading
         </p>
         <p className="sr-only">{label}</p>
       </div>
