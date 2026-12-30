@@ -202,6 +202,13 @@ h6,
     margin-top: 8rem !important;
   }
 
+  /* The image has a horizontal "floor" line about 82% down. Drawing it at 125%
+     height from the top keeps that line below the footer's bottom edge. */
+  .footer-tablet-background {
+    background-size: 140% 125% !important;
+    background-position: center top !important;
+  }
+
   .footer-tablet-content {
     padding-top: 3rem !important;
   }

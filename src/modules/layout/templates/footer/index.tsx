@@ -239,8 +239,9 @@ export default async function Footer() {
         className="absolute inset-0 w-full h-full z-0 pointer-events-none small:hidden"
         aria-hidden="true"
         style={{
-          backgroundImage: "url('/images/footerbgimg.png')",
-          backgroundSize: "cover",
+          backgroundImage: "url('/images/footerbgimg.webp')",
+          // 125% height keeps the image's "floor" line below the footer's edge.
+          backgroundSize: "auto 125%",
           backgroundPosition: "center top",
           WebkitMaskImage:
             "url('/images/Asset 1 1.svg'), linear-gradient(to bottom, transparent 52vw, black 52vw)",
@@ -256,10 +257,10 @@ export default async function Footer() {
       />
 
       <div
-        className="absolute inset-0 w-full h-full z-0 pointer-events-none hidden small:block"
+        className="footer-tablet-background absolute inset-0 w-full h-full z-0 pointer-events-none hidden small:block"
         aria-hidden="true"
         style={{
-          backgroundImage: "url('/images/footerbgimg.png')",
+          backgroundImage: "url('/images/footerbgimg.webp')",
           backgroundSize: "cover",
           backgroundPosition: "center",
           WebkitMaskImage:
