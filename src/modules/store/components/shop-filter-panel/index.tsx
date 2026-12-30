@@ -3,7 +3,7 @@
 import { Dialog, Transition } from "@headlessui/react"
 import { notify } from "@lib/notifications"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { Fragment, type ReactNode, useEffect, useMemo, useState } from "react"
+import { Fragment, useEffect, useMemo, useState } from "react"
 
 import type { ShopSidebarPromoContent } from "@lib/data/shop-banner"
 import type { StorefrontBrand } from "@lib/data/brands"
@@ -182,7 +182,7 @@ export default function ShopFilterPanel({
     const nextFilters: StoreSearchFilters = JSON.parse(
       JSON.stringify(selectedFilters)
     )
-    const values = toggleFilterValue(key, nextFilters[key] ?? [], value)
+    const values = toggleFilterValue(nextFilters[key] ?? [], value)
     if (values.length > (nextFilters[key] ?? []).length && values.length > MAX_SELECTED_FILTER_VALUES) {
       notify.warning(
         `You can select up to ${MAX_SELECTED_FILTER_VALUES} options in this section.`
@@ -207,20 +207,7 @@ export default function ShopFilterPanel({
     )
   }
 
-  function toggleFilterValue(key: string, currentValues: string[], value: string) {
-    if (key === "average_rating_bucket") {
-      const score = ratingBucketValue(value)
-      const hasValue = currentValues.some(
-        (currentValue) => ratingBucketValue(currentValue) === score
-      )
-      if (hasValue) {
-        return currentValues.filter(
-          (currentValue) => ratingBucketValue(currentValue) !== score
-        )
-      }
-      return [...currentValues, value]
-    }
-
+  function toggleFilterValue(currentValues: string[], value: string) {
     const values = new Set(currentValues)
     if (values.has(value)) {
       values.delete(value)
@@ -506,9 +493,7 @@ export default function ShopFilterPanel({
                 </h3>
                 <div className={`mt-4 ${FILTER_OPTION_LIST_CLASS}`}>
                   {facet.options.map((option) => {
-                    const checked = filterOptionSelected(
-                      facet.key,
-                      selectedFilters[facet.key],
+                    const checked = selectedFilters[facet.key]?.includes(
                       option.value
                     )
                     return (
@@ -523,7 +508,9 @@ export default function ShopFilterPanel({
                           className="h-4 w-4 rounded border-[#d4d4d8] accent-brand"
                         />
                         <span className="min-w-0 flex-1">
-                          {optionDisplay(facet.key, option.value)}
+                          <span className="block truncate">
+                            {optionLabel(facet.key, option.value)}
+                          </span>
                         </span>
                         <span className="text-[#9ca3af]">({option.count})</span>
                       </label>
@@ -853,9 +840,6 @@ function facetLabel(value: string) {
   if (value === "stock_status") {
     return "Availability"
   }
-  if (value === "average_rating_bucket") {
-    return "Rating"
-  }
   return value
     .split("-")
     .filter(Boolean)
@@ -872,89 +856,9 @@ function optionLabel(key: string, value: string) {
       backorder: "Backorder",
       not_managed: "Available",
       unavailable: "Unavailable",
-    }[value] ?? facetLabel(value)
-  }
-  if (key === "average_rating_bucket") {
-    return {
-      "4.5_plus": "4.5 and up",
-      "4.5-plus": "4.5 and up",
-      "4_plus": "4.0 and up",
-      "4-plus": "4.0 and up",
-      "3_plus": "3.0 and up",
-      "3-plus": "3.0 and up",
-      below_3: "Below 3.0",
-      "below-3": "Below 3.0",
-    }[value] ?? facetLabel(value)
+    }[value.replace(/-/g, "_")] ?? facetLabel(value)
   }
   return facetLabel(value)
-}
-
-function optionDisplay(key: string, value: string): ReactNode {
-  if (key === "average_rating_bucket") {
-    return <RatingFacetOption value={value} />
-  }
-
-  return (
-    <span className="block truncate">
-      {optionLabel(key, value)}
-    </span>
-  )
-}
-
-function RatingFacetOption({ value }: { value: string }) {
-  const rating = ratingBucketValue(value)
-  const label = optionLabel("average_rating_bucket", value)
-
-  return (
-    <span
-      className="flex items-center gap-0.5"
-      aria-label={label}
-      title={label}
-    >
-      {Array.from({ length: 5 }, (_, index) => {
-        const filled = index < rating
-        return (
-          <span
-            key={index}
-            aria-hidden="true"
-            className={`text-[17px] leading-none ${
-              filled ? "text-brand" : "text-[#d4d4d8]"
-            }`}
-          >
-            ★
-          </span>
-        )
-      })}
-    </span>
-  )
-}
-
-function ratingBucketValue(value: string) {
-  return {
-    "4.5_plus": 5,
-    "4.5-plus": 5,
-    "4_plus": 4,
-    "4-plus": 4,
-    "3_plus": 3,
-    "3-plus": 3,
-    below_3: 2,
-    "below-3": 2,
-  }[value] ?? 0
-}
-
-function filterOptionSelected(
-  key: string,
-  selectedValues: string[] | undefined,
-  optionValue: string
-) {
-  if (!selectedValues?.length) {
-    return false
-  }
-  if (key !== "average_rating_bucket") {
-    return selectedValues.includes(optionValue)
-  }
-  const optionScore = ratingBucketValue(optionValue)
-  return selectedValues.some((value) => ratingBucketValue(value) === optionScore)
 }
 
 type AppliedFilterItem =
