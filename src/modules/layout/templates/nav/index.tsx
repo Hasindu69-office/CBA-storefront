@@ -8,7 +8,7 @@ import { HttpTypes, StoreCartShippingOption } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import CbaSearchForm from "@modules/layout/components/cba-search-form"
 import DesktopCategoryDrawer from "@modules/layout/components/desktop-category-drawer"
-import DesktopStickyHeader from "@modules/layout/components/desktop-sticky-header"
+import StickyHeader from "@modules/layout/components/sticky-header"
 import MobileBottomNav from "@modules/layout/components/mobile-bottom-nav"
 import MobileHeaderMenu from "@modules/layout/components/mobile-header-menu"
 import SideCart from "@modules/layout/components/side-cart"
@@ -21,7 +21,6 @@ import {
   HeadphonesIcon,
   HeartIcon,
   PhoneIcon,
-  TagIcon,
   TruckIcon,
   UserIcon,
 } from "@modules/layout/components/cba-icons"
@@ -149,6 +148,17 @@ export default async function Nav({
     )
   )
 
+  // The mobile header has no separate Deals shortcut, so keep it in the menu.
+  const mobileMenuLinks = hasDealsInPrimaryLinks
+    ? navLinks
+    : [
+        ...navLinks,
+        {
+          label: cmsLayout.header.commerce.deals_label,
+          href: cmsLayout.header.commerce.deals_url,
+        },
+      ]
+
   const dropdownItems = navCategoryLinks.length
     ? navCategoryLinks
     : fallbackDropdownItems.map((label) => ({ label, href: "/store" }))
@@ -170,7 +180,7 @@ export default async function Nav({
   return (
     <div className="relative z-50 bg-white shadow-sm">
       <header className="w-full flex flex-col">
-        <div className="bg-[#221f1f] py-2 font-sans text-[11px] text-[#f2f2f2] xsmall:text-[12px] small:py-2.5 small:text-[13px]">
+        <div className="bg-[#221f1f] py-1.5 font-sans text-[11px] text-[#f2f2f2] xsmall:text-[12px] small:py-1.5 small:text-[13px]">
           <div className="content-container flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2 xsmall:gap-3 small:gap-4">
               <div className="flex items-center gap-1.5 whitespace-nowrap xsmall:gap-2">
@@ -247,11 +257,11 @@ export default async function Nav({
           </div>
         </div>
 
-        <div className="bg-white py-3 small:py-6">
+        <div className="bg-white py-3 small:py-4">
           <div className="content-container flex flex-col justify-between gap-3 small:flex-row small:items-center small:gap-5 medium:gap-10">
             <div className="flex w-full items-center justify-between gap-2 small:hidden">
               <MobileHeaderMenu
-                primaryLinks={navLinks}
+                primaryLinks={mobileMenuLinks}
                 categoryLinks={dropdownItems}
                 logo={mobileMenuLogo}
               />
@@ -265,7 +275,7 @@ export default async function Nav({
                   width={244}
                   height={104}
                   priority
-                  className="h-auto w-[116px] max-w-full xsmall:w-[132px]"
+                  className="h-auto w-[112px] max-w-full"
                 />
               </HeaderLink>
 
@@ -306,7 +316,7 @@ export default async function Nav({
 
             <HeaderLink
               href={cmsLayout.header.logo.href}
-              className="hidden flex-shrink-0 self-start small:block"
+              className="hidden flex-shrink-0 small:block"
             >
               <Image
                 src={cmsLayout.header.logo.image_url}
@@ -314,7 +324,7 @@ export default async function Nav({
                 width={244}
                 height={104}
                 priority
-                className="w-[180px] small:w-[244px] h-auto"
+                className="h-auto w-[172px]"
               />
             </HeaderLink>
 
@@ -377,29 +387,26 @@ export default async function Nav({
           </div>
         </div>
 
-        <div className="border-y border-gray-100 bg-white small:hidden">
-          <div className="grid h-12 grid-cols-[1fr_1fr]">
-            <div className="border-r border-gray-100">
+        <StickyHeader>
+          <div className="content-container small:hidden">
+            <div className="flex h-12 items-center gap-2">
               <MobileHeaderMenu
-                primaryLinks={navLinks}
+                primaryLinks={mobileMenuLinks}
                 categoryLinks={dropdownItems}
                 logo={mobileMenuLogo}
-                variant="categories"
               />
+              <div className="min-w-0 flex-1">
+                <CbaSearchForm
+                  inputId="mobile-sticky-site-search"
+                  listboxId="mobile-sticky-site-search-results"
+                />
+              </div>
+              <SideCart cart={cart} shippingOptions={shippingOptions} />
             </div>
-            <HeaderLink
-              href={cmsLayout.header.commerce.deals_url}
-              className="flex items-center justify-center gap-2 px-3 text-[14px] font-bold text-brand xsmall:text-[15px]"
-            >
-              <TagIcon size={18} strokeWidth={2} />
-              <span>{cmsLayout.header.commerce.deals_label}</span>
-            </HeaderLink>
           </div>
-        </div>
 
-        <DesktopStickyHeader>
-          <div className="content-container">
-            <div className="flex h-14 items-center gap-4">
+          <div className="content-container hidden small:block">
+            <div className="flex h-12 items-center gap-4">
               <DesktopCategoryDrawer
                 label={cmsLayout.header.commerce.all_categories_label}
                 links={dropdownItems}
@@ -409,7 +416,7 @@ export default async function Nav({
 
               <HeaderLink
                 href={cmsLayout.header.logo.href}
-                className="flex w-[148px] flex-shrink-0 items-center"
+                className="flex flex-shrink-0 items-center"
               >
                 <Image
                   src={cmsLayout.header.logo.image_url}
@@ -417,7 +424,7 @@ export default async function Nav({
                   width={180}
                   height={76}
                   priority
-                  className="h-auto w-[128px] max-w-full"
+                  className="h-auto w-[112px] max-w-full"
                 />
               </HeaderLink>
 
@@ -481,9 +488,9 @@ export default async function Nav({
               </div>
             </div>
           </div>
-        </DesktopStickyHeader>
+        </StickyHeader>
 
-        <nav className="hidden bg-white pb-2 small:block">
+        <nav className="hidden bg-white pb-3 small:block">
           <div className="content-container">
             <div className="flex items-center border border-gray-100 rounded-md overflow-visible">
               <DesktopCategoryDrawer
@@ -505,7 +512,7 @@ export default async function Nav({
       </header>
       <MobileBottomNav
         cart={cart}
-        primaryLinks={navLinks}
+        primaryLinks={mobileMenuLinks}
         categoryLinks={dropdownItems}
         logo={mobileMenuLogo}
       />
