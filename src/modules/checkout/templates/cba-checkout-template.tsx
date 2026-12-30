@@ -63,6 +63,7 @@ import {
   ShoppingBag,
 } from "@medusajs/icons"
 import PlaceholderImage from "@modules/common/icons/placeholder-image"
+import { checkoutDeliveryPhone } from "@lib/util/delivery-phone"
 import SriLankanPhoneInput from "@modules/common/components/sri-lankan-phone-input"
 import Radio from "@modules/common/components/radio"
 import { CardElement, useElements, useStripe } from "@stripe/react-stripe-js"
@@ -784,7 +785,7 @@ function ShippingInformationForm({
         <SriLankanPhoneInput
           label="Phone Number"
           name="shipping_address.phone"
-          defaultValue={shippingAddress?.phone ?? ""}
+          defaultValue={checkoutDeliveryPhone(customer, cart)}
           required
           error={fieldErrors["shipping_address.phone"]}
           onValueChange={(internationalValue) =>

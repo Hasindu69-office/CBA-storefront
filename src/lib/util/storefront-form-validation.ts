@@ -5,7 +5,6 @@ export const SRI_LANKA_LANDLINE_PHONE_EXAMPLE = "+94112345678"
 export const SRI_LANKA_PHONE_FORMAT_EXAMPLES =
   `${SRI_LANKA_PHONE_EXAMPLE} or ${SRI_LANKA_LANDLINE_PHONE_EXAMPLE}`
 export const SRI_LANKA_PHONE_MAX_LENGTH = 12
-export const SRI_LANKA_PHONE_NATIONAL_MAX_LENGTH = 9
 
 // Keep this deliberately conservative for public forms. It accepts common
 // addresses and plus-addressing, but rejects HTML/control characters and
@@ -74,14 +73,14 @@ export function sanitizeSriLankanPhoneInput(value: string) {
 }
 
 export function sanitizeSriLankanPhoneNationalInput(value: string) {
-  return value.replace(/\D/g, "").replace(/^94/, "").replace(/^0(?=\d{9}$)/, "").slice(0, SRI_LANKA_PHONE_NATIONAL_MAX_LENGTH)
+  // Drop the country code, then the trunk "0" of a complete local number.
+  // Extra digits are kept so validation reports them; cutting them off would
+  // silently turn the entry into a different number.
+  return value.replace(/\D/g, "").replace(/^94/, "").replace(/^0(?=\d{9}$)/, "")
 }
 
 export function toSriLankanPhoneNational(value: string | null | undefined) {
-  const compact = String(value ?? "").replace(/\D/g, "")
-  if (compact.startsWith("94")) return compact.slice(2).slice(0, SRI_LANKA_PHONE_NATIONAL_MAX_LENGTH)
-  if (compact.length === 10 && compact.startsWith("0")) return compact.slice(1)
-  return compact.slice(0, SRI_LANKA_PHONE_NATIONAL_MAX_LENGTH)
+  return sanitizeSriLankanPhoneNationalInput(String(value ?? ""))
 }
 
 export function normalizeSriLankanPhone(value: string | null | undefined) {
