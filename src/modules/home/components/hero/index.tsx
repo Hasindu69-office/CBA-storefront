@@ -90,7 +90,7 @@ const Hero = ({ sections }: HeroProps) => {
   }, [autoplay, intervalMs, isPaused, slides.length])
 
   return (
-    <section className="font-hero-body w-full overflow-hidden bg-white pt-2 sm:pt-3">
+    <section className="font-hero-body w-full overflow-hidden bg-white">
       <div className="w-full overflow-hidden">
         <div
           className="relative isolate aspect-[16/5] w-full overflow-hidden text-white"

@@ -678,7 +678,7 @@ export function StoreMobileFilterDrawer({
 
   return (
     <>
-      <div className="sticky top-0 z-30 -mx-[4.35%] border-y border-[#eeeeee] bg-white/95 px-[4.35%] py-3 backdrop-blur small:hidden">
+      <div className="sticky top-[60px] z-30 -mx-[4.35%] border-y border-[#eeeeee] bg-white/95 px-[4.35%] py-3 backdrop-blur small:hidden">
         <div className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-3">
           <button
             type="button"

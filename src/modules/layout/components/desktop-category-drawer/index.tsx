@@ -57,7 +57,7 @@ export default function DesktopCategoryDrawer({
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className={`flex h-[46px] flex-shrink-0 items-center rounded-md bg-[#1f1a1a] font-medium text-white transition-colors hover:bg-[#2b2525] focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 ${
+        className={`flex h-10 flex-shrink-0 items-center rounded-md bg-[#1f1a1a] font-medium text-white transition-colors hover:bg-[#2b2525] focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 ${
           compact ? "w-10 justify-center px-0" : "w-[220px] px-5"
         }`}
         aria-label={`Open ${label}`}

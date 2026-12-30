@@ -22,7 +22,7 @@ type MobileHeaderMenuProps = {
     imageUrl: string
     altText: string
   }
-  variant?: "hamburger" | "categories" | "bottom-categories"
+  variant?: "hamburger" | "bottom-categories"
   active?: boolean
 }
 
@@ -73,9 +73,7 @@ export default function MobileHeaderMenu({
       window.clearTimeout(closeTimerRef.current)
     }
     setActiveTab(
-      variant === "categories" || variant === "bottom-categories"
-        ? "categories"
-        : "menu"
+      variant === "bottom-categories" ? "categories" : "menu"
     )
     setIsMounted(true)
     window.requestAnimationFrame(() => setIsOpen(true))
@@ -168,18 +166,7 @@ export default function MobileHeaderMenu({
 
   return (
     <>
-      {variant === "categories" ? (
-        <button
-          type="button"
-          onClick={openMenu}
-          className="flex h-full w-full items-center justify-center gap-2 px-3 text-[14px] font-bold text-[#111827] xsmall:text-[15px]"
-          aria-label="Open all categories"
-          aria-expanded={isOpen}
-        >
-          <LayoutGridIcon size={18} strokeWidth={2} />
-          <span>All Categories</span>
-        </button>
-      ) : variant === "bottom-categories" ? (
+      {variant === "bottom-categories" ? (
         <button
           type="button"
           onClick={openMenu}
