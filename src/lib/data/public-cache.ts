@@ -29,6 +29,7 @@ export const PUBLIC_CACHE_TAGS = {
   accountAuthSettings: "cba-account-auth-settings",
   contactDetails: "cba-contact-details",
   productCategories: "cba-product-categories",
+  sitemap: "cba-sitemap",
 } as const
 
 export type PublicCacheTag =
@@ -63,6 +64,7 @@ const SCOPE_TAGS: Record<PublicCacheScope, PublicCacheTag[]> = {
     PUBLIC_CACHE_TAGS.categorySlider,
     PUBLIC_CACHE_TAGS.homepageBrands,
     PUBLIC_CACHE_TAGS.contactDetails,
+    PUBLIC_CACHE_TAGS.sitemap,
   ],
   merchandising: [
     PUBLIC_CACHE_TAGS.featuredProducts,
@@ -72,6 +74,7 @@ const SCOPE_TAGS: Record<PublicCacheScope, PublicCacheTag[]> = {
     PUBLIC_CACHE_TAGS.productCards,
     PUBLIC_CACHE_TAGS.catalogPromotions,
     PUBLIC_CACHE_TAGS.homepage,
+    PUBLIC_CACHE_TAGS.sitemap,
   ],
   settings: [
     PUBLIC_CACHE_TAGS.cmsLayout,
@@ -141,5 +144,5 @@ export function resolvePublicCacheTags(input: {
     return [...SCOPE_TAGS.all]
   }
 
-  return [...resolved]
+  return Array.from(resolved)
 }
