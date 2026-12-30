@@ -231,6 +231,22 @@ describe("validateSriLankanPhone", () => {
       "768545236"
     )
   })
+
+  it("accepts a national number entered with its leading zero", () => {
+    assert.equal(sanitizeSriLankanPhoneNationalInput("0768545236"), "768545236")
+    assert.equal(sanitizeSriLankanPhoneNationalInput("076 854 5236"), "768545236")
+    assert.equal(normalizeSriLankanPhone("+94 0768545236"), "+94768545236")
+    assert.equal(sanitizeSriLankanPhoneNationalInput("076854523"), "076854523")
+  })
+
+  it("keeps extra digits so an invalid number is rejected, not shortened", () => {
+    assert.equal(toSriLankanPhoneNational("07685452361"), "07685452361")
+    assert.equal(sanitizeSriLankanPhoneNationalInput("7685452361"), "7685452361")
+    assert.notEqual(
+      validateSriLankanPhone(normalizeSriLankanPhone("07685452361")),
+      null
+    )
+  })
 })
 
 function validCheckoutAddressFormData() {

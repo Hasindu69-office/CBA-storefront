@@ -8,6 +8,8 @@ import ProfilePassword from "@modules/account/components/profile-password"
 
 import { notFound } from "next/navigation"
 import { listRegions } from "@lib/data/regions"
+import { retrieveCart } from "@lib/data/cart"
+import { deliveryPhoneTarget } from "@lib/util/delivery-phone"
 import { retrieveAccountSecurity, retrieveCustomer } from "@lib/data/customer"
 
 export const metadata: Metadata = {
@@ -17,10 +19,11 @@ export const metadata: Metadata = {
 
 export default async function Profile({ params }: { params: Promise<{ countryCode: string }> }) {
   const { countryCode } = await params
-  const [customer, regions, security] = await Promise.all([
+  const [customer, regions, security, cart] = await Promise.all([
     retrieveCustomer(),
     listRegions(),
     retrieveAccountSecurity(),
+    retrieveCart(undefined, "id,*shipping_address"),
   ])
 
   if (!customer || !regions) {
@@ -42,7 +45,10 @@ export default async function Profile({ params }: { params: Promise<{ countryCod
         <Divider />
         <ProfileEmail customer={customer} security={security} countryCode={countryCode} />
         <Divider />
-        <ProfilePhone customer={customer} />
+        <ProfilePhone
+          customer={customer}
+          deliveryTarget={deliveryPhoneTarget(customer, cart)}
+        />
         <Divider />
         <ProfilePassword security={security} />
         <Divider />

@@ -119,10 +119,11 @@ const AccountInfo = ({
         <Disclosure.Panel
           static
           className={clx(
-            "transition-[max-height,opacity] duration-300 ease-in-out overflow-visible",
+            "transition-[max-height,opacity,visibility] duration-300 ease-in-out",
             {
-              "max-h-[1000px] opacity-100": state,
-              "max-h-0 opacity-0": !state,
+              "visible max-h-[1000px] overflow-visible opacity-100": state,
+              // A closed editor must not cover, or take focus from, later sections.
+              "invisible max-h-0 overflow-hidden opacity-0": !state,
             }
           )}
         >

@@ -3,7 +3,6 @@ import {
   normalizeSriLankanPhone,
   sanitizeSriLankanPhoneNationalInput,
   SRI_LANKA_PHONE_NATIONAL_EXAMPLE,
-  SRI_LANKA_PHONE_NATIONAL_MAX_LENGTH,
   toSriLankanPhoneNational,
   validateSriLankanPhone,
 } from "@lib/util/storefront-form-validation"
@@ -96,7 +95,6 @@ export default function SriLankanPhoneInput({
           onChange={(event) => updateValue(event.currentTarget.value)}
           onBlur={() => onValueBlur?.(internationalValue, displayedValue)}
           placeholder={placeholder}
-          maxLength={SRI_LANKA_PHONE_NATIONAL_MAX_LENGTH}
           inputMode="numeric"
           autoComplete={autoComplete}
           disabled={disabled}

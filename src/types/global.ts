@@ -10,7 +10,7 @@ export type FeaturedProduct = {
 export type VariantPrice = {
   calculated_price_number: number
   calculated_price: string
-  original_price_number: number
+  original_price_number: number | null
   original_price: string
   /**
    * Amount used for the KOKO "3 x" label: the price with only KOKO-eligible

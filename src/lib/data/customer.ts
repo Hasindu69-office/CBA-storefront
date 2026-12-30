@@ -29,6 +29,7 @@ import {
   setAuthReturnPath,
   takeAuthReturnPath,
 } from "./cookies"
+import { retrieveCart, updateCart } from "./cart"
 import { safeAuthDestination } from "@lib/util/auth-modal"
 import {
   ACCOUNT_PASSWORD_PROVIDERS,
@@ -136,6 +137,92 @@ export const updateCustomer = async (body: HttpTypes.StoreUpdateCustomer) => {
   revalidateTag(cacheTag)
 
   return updateRes
+}
+
+export type PhoneUpdateActionState = {
+  success: boolean
+  error: string | null
+  /** The profile was saved, but the requested delivery update was not. */
+  warning: string | null
+  /** Whether the customer asked to update the delivery number too. */
+  updateDelivery: boolean
+}
+
+export async function updateCustomerPhone(
+  _currentState: PhoneUpdateActionState,
+  formData: FormData
+): Promise<PhoneUpdateActionState> {
+  const phone = text(formData.get("phone"))
+  const deliveryTarget = text(formData.get("delivery_target"))
+  const updateDelivery = Boolean(deliveryTarget)
+
+  try {
+    await updateCustomer({ phone })
+  } catch (error) {
+    return {
+      success: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Could not update phone number.",
+      warning: null,
+      updateDelivery,
+    }
+  }
+
+  let warning: string | null = null
+  if (updateDelivery) {
+    try {
+      await updateDeliveryPhone(deliveryTarget, phone)
+    } catch {
+      warning =
+        "Your phone number was updated, but your delivery number was not. Please check it at checkout."
+    }
+  }
+
+  revalidatePath("/[countryCode]/account", "layout")
+  return { success: true, error: null, warning, updateDelivery }
+}
+
+async function updateDeliveryPhone(target: string, phone: string) {
+  const [kind, id] = target.split(":")
+  if (!id || !SAFE_MEDUSA_ID_PATTERN.test(id)) {
+    throw new Error("Delivery target is invalid")
+  }
+
+  if (kind === "address") {
+    // The account API only updates addresses owned by this customer.
+    await sdk.client.fetch(`/store/cba/v1/account/addresses/${id}`, {
+      method: "PATCH",
+      body: { phone },
+      headers: await getAuthHeaders(),
+    })
+    return
+  }
+
+  // Only the visitor's active cart may be changed.
+  if (kind !== "cart" || id !== (await getCartId())) {
+    throw new Error("Delivery target is invalid")
+  }
+  const cart = await retrieveCart(id, "id,*shipping_address")
+  const shipping = cart?.shipping_address
+  if (!shipping) throw new Error("Cart has no delivery address")
+
+  // Send the whole address so that no other delivery detail is lost.
+  await updateCart({
+    shipping_address: {
+      first_name: shipping.first_name ?? "",
+      last_name: shipping.last_name ?? "",
+      company: shipping.company ?? "",
+      address_1: shipping.address_1 ?? "",
+      address_2: shipping.address_2 ?? "",
+      city: shipping.city ?? "",
+      postal_code: shipping.postal_code ?? "",
+      province: shipping.province ?? "",
+      country_code: shipping.country_code ?? "lk",
+      phone,
+    },
+  })
 }
 
 export async function retrieveAccountSecurity(): Promise<AccountSecurity | null> {
