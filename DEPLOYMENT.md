@@ -49,6 +49,8 @@ MEDUSA_CLOUD_S3_PATHNAME=replace-with-s3-pathname
 AUTH_COOKIE_NAME=_CBA_Ebiz
 CART_COOKIE_NAME=_cba_cart_id
 CACHE_COOKIE_NAME=_cba_cache_id
+# Runtime only. Must match backend CBA_CLIENT_IP_SECRET; without it all visitors share the same login and form rate limits.
+CBA_CLIENT_IP_SECRET=replace-with-shared-client-ip-secret
 # One-time launch gate (delete after go-live). Must match backend LAUNCH_UNLOCK_SECRET.
 LAUNCH_GATE_ENABLED=false
 LAUNCH_UNLOCK_SECRET=replace-with-shared-launch-secret

@@ -17,25 +17,17 @@ export default function NewsletterForm() {
     initialState
   )
   const formRef = useRef<HTMLFormElement>(null)
-  const lastNotifiedKeyRef = useRef<string | null>(null)
   const [clientError, setClientError] = useState<string | null>(null)
   const captcha = useRecaptchaSubmit("newsletter_subscribe")
 
+  // Each submission returns a new state object, so identical results still notify.
   useEffect(() => {
-    if (state.status === "idle") {
-      return
-    }
-
-    const key = `${state.status}:${state.message ?? ""}:${state.error ?? ""}`
-    if (lastNotifiedKeyRef.current === key) {
-      return
-    }
-    lastNotifiedKeyRef.current = key
-
     if (state.status === "success") {
       formRef.current?.reset()
       setClientError(null)
-      notify.success(state.message ?? "Newsletter subscription submitted.", {
+      const show =
+        state.result === "already_subscribed" ? notify.info : notify.success
+      show(state.message ?? "Newsletter subscription submitted.", {
         id: "newsletter-subscribe",
       })
       return
@@ -47,7 +39,7 @@ export default function NewsletterForm() {
         emailInput.focus()
       }
     }
-  }, [state.status, state.message, state.error])
+  }, [state])
 
   function validate(event: React.FormEvent<HTMLFormElement>) {
     const email = normalizeEmail(new FormData(event.currentTarget).get("email"))

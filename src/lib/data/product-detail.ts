@@ -1,6 +1,7 @@
 "use server"
 
 import { MEDUSA_BACKEND_URL, sdk } from "@lib/config"
+import { getClientIpHeaders } from "@lib/data/client-ip"
 
 export type ProductDetailBadge = {
   code: string
@@ -170,6 +171,7 @@ export async function getProductReviews(
 
   return sdk.client
     .fetch<ProductReviewsResponse>(`/store/cba/v1/products/${productId}/reviews`, {
+      headers: await getClientIpHeaders(),
       cache: "no-store",
       query: {
         limit,

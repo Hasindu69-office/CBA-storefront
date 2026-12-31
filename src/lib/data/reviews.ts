@@ -1,6 +1,7 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { getClientIpHeaders } from "./client-ip"
 import { getAuthHeaders } from "./cookies"
 import { revalidatePath } from "next/cache"
 import { validateReviewInput, type ReviewFieldErrors } from "@lib/util/review-validation"
@@ -46,7 +47,7 @@ export async function listReviewEligibility(options: { product_id?: string; limi
   const headers = await getAuthHeaders()
   if (!("authorization" in headers)) return { purchases: [], count: 0, limit: options.limit ?? 20, offset: options.offset ?? 0 }
   return sdk.client.fetch<Page<EligibleReviewPurchase>>("/store/cba/v1/account/reviews/eligibility", {
-    headers,
+    headers: { ...headers, ...(await getClientIpHeaders()) },
     cache: "no-store",
     query: { product_id: options.product_id, limit: options.limit ?? 20, offset: options.offset ?? 0 },
   }).catch(() => ({ purchases: [], count: 0, limit: options.limit ?? 20, offset: options.offset ?? 0 }))
@@ -84,7 +85,7 @@ export async function submitReview(
   try {
     const result = await sdk.client.fetch<{ review: CustomerReview }>(`/store/cba/v1/products/${productId}/reviews`, {
       method: "POST",
-      headers,
+      headers: { ...headers, ...(await getClientIpHeaders()) },
       body: {
         rating: validation.value.rating,
         title: validation.value.title || null,

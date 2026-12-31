@@ -1,3 +1,5 @@
+import type { NewsletterSubscribeResult } from "@lib/util/newsletter"
+
 export type PopupDevice = "desktop" | "tablet" | "mobile"
 export type StorefrontPopup = {
   id: string
@@ -26,7 +28,7 @@ export async function reportPopupEvent(campaign: StorefrontPopup, type: PopupEve
 }
 export async function subscribeFromPopup(campaign: StorefrontPopup, email: string, recaptchaToken: string) {
   const response = await fetch("/api/cba/popups/newsletter", { method: "POST", headers: { "content-type": "application/json", ...(recaptchaToken ? { "x-cba-recaptcha-token": recaptchaToken } : {}) }, body: JSON.stringify({ email, source_campaign_id: campaign.id, popup_event_id: crypto.randomUUID(), popup_event_token: campaign.event_token }), credentials: "same-origin", cache: "no-store" })
-  const payload = await response.json().catch(() => null) as { message?: string; error?: { message?: string } } | null
+  const payload = await response.json().catch(() => null) as { result?: NewsletterSubscribeResult; message?: string; error?: { message?: string } } | null
   if (!response.ok) throw new Error(payload?.error?.message ?? payload?.message ?? "We could not submit your subscription. Please try again.")
-  return payload?.message ?? "If this address can receive newsletters, a confirmation email will be sent."
+  return { result: payload?.result, message: payload?.message ?? "If this address can receive newsletters, a confirmation email will be sent." }
 }

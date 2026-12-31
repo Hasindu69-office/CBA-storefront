@@ -6,6 +6,7 @@ import { HttpTypes } from "@medusajs/types"
 import { revalidatePath, revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { getStoreCountryCode, localizedPath } from "@lib/util/routes"
+import { getClientIpHeaders } from "@lib/data/client-ip"
 import { listProductCardsByIds } from "@lib/data/tabbed-sale-products"
 import {
   checkoutAddressValuesFromFormData,
@@ -781,7 +782,7 @@ async function classifyShippingPromoCodes(
     }>(`/store/cba/v1/carts/${cartId}/promotions/classify-shipping`, {
       method: "POST",
       body: { codes },
-      headers,
+      headers: { ...headers, ...(await getClientIpHeaders()) },
       cache: "no-store",
     })
 
@@ -814,7 +815,7 @@ async function classifyPaymentPromoCodes(
     }>(`/store/cba/v1/carts/${cartId}/promotions/classify-payment`, {
       method: "POST",
       body: { codes },
-      headers,
+      headers: { ...headers, ...(await getClientIpHeaders()) },
       cache: "no-store",
     })
 

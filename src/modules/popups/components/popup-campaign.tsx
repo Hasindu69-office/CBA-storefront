@@ -36,6 +36,7 @@ export default function PopupCampaignView({ campaign, device, onClose }: { campa
   const [email, setEmail] = useState("")
   const [error, setError] = useState("")
   const [message, setMessage] = useState("")
+  const [alreadySubscribed, setAlreadySubscribed] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [closing, setClosing] = useState(false)
   const submitted = useRef(false)
@@ -75,18 +76,22 @@ export default function PopupCampaignView({ campaign, device, onClose }: { campa
     const validation = validateEmail(normalized)
     if (validation) { setError(validation); return }
     if (submitting || submitted.current) return
-    setSubmitting(true); setError("")
+    setSubmitting(true); setError(""); setMessage("")
     try {
       const token = await executeRecaptcha("newsletter_subscribe")
-      setMessage(await subscribeFromPopup(campaign, normalized, token))
-      submitted.current = true
+      const response = await subscribeFromPopup(campaign, normalized, token)
+      const existing = response.result === "already_subscribed"
+      setMessage(response.message)
+      setAlreadySubscribed(existing)
+      // Existing subscribers can still try a different address.
+      submitted.current = !existing
       writePopupState(campaign.id, { newsletter_submitted: true })
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "We could not submit your subscription.")
     } finally { setSubmitting(false) }
   }
 
-  const cardProps = { campaign, device, modal, onClose: close, onAction: action, email, setEmail, error, setError, message, submitting, onSubscribe: subscribe }
+  const cardProps = { campaign, device, modal, onClose: close, onAction: action, email, setEmail, error, setError, message, setMessage, alreadySubscribed, submitting, onSubscribe: subscribe }
   const card = editorial ? <EditorialPopupCard {...cardProps} /> : <ClassicPopupCard {...cardProps} />
 
   if (!modal) return <aside role="region" aria-label={label} className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 z-[70] w-[min(440px,calc(100vw-2rem))] animate-in slide-in-from-right motion-reduce:animate-none small:right-5">{card}</aside>
@@ -208,7 +213,7 @@ function ClassicPopupCard(props: any) {
   </div>
 }
 
-function PopupCopy({ campaign, modal, editorial, light, overlay, onAction, email, setEmail, error, setError, message, submitting, onSubscribe, onClose }: any) {
+function PopupCopy({ campaign, modal, editorial, light, overlay, onAction, email, setEmail, error, setError, message, setMessage, alreadySubscribed, submitting, onSubscribe, onClose }: any) {
   const content = campaign.content
   const showText = showTextEnabled(content)
   const showButtons = showButtonsEnabled(content)
@@ -225,16 +230,18 @@ function PopupCopy({ campaign, modal, editorial, light, overlay, onAction, email
       <VisuallyHiddenTitle content={content} modal={modal} fallback={title} />
     )}
     {showText && content.description && <p className={`mt-4 text-sm leading-6 small:text-lg small:leading-7 ${light || overlay ? "text-white/80" : "text-grey-60"}`}>{content.description}</p>}
-    {showButtons && <PopupActions campaign={campaign} editorial={editorial} light={light || overlay} onAction={onAction} email={email} setEmail={setEmail} error={error} setError={setError} message={message} submitting={submitting} onSubscribe={onSubscribe} onClose={onClose} />}
+    {showButtons && <PopupActions campaign={campaign} editorial={editorial} light={light || overlay} onAction={onAction} email={email} setEmail={setEmail} error={error} setError={setError} message={message} setMessage={setMessage} alreadySubscribed={alreadySubscribed} submitting={submitting} onSubscribe={onSubscribe} onClose={onClose} />}
   </div>
 }
 
-function PopupActions({ campaign, editorial, light, overlay, onAction, email, setEmail, error, setError, message, submitting, onSubscribe, onClose }: any) {
+function PopupActions({ campaign, editorial, light, overlay, onAction, email, setEmail, error, setError, message, setMessage, alreadySubscribed, submitting, onSubscribe, onClose }: any) {
   const content = campaign.content
+  const locked = submitting || (Boolean(message) && !alreadySubscribed)
+  const messageTone = !alreadySubscribed ? "text-emerald-700" : light || overlay ? "text-white" : "text-grey-90"
   if (campaign.action.type === "newsletter") return <form onSubmit={onSubscribe} noValidate className={overlay ? "" : "mt-7"}>
     <label htmlFor={`popup-email-${campaign.id}`} className="sr-only">Email address</label>
-    <div className="flex flex-col gap-3 small:flex-row"><input id={`popup-email-${campaign.id}`} type="email" inputMode="email" autoComplete="email" maxLength={254} value={email} onChange={(event)=>{setEmail(event.target.value);if(error)setError("")}} placeholder="Email address" disabled={submitting||Boolean(message)} aria-invalid={Boolean(error)} aria-describedby={error?`popup-error-${campaign.id}`:undefined} className="min-h-12 flex-1 rounded-[12px] border border-grey-30 bg-white px-5 text-sm text-grey-90 placeholder:text-grey-50 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/15 disabled:opacity-60"/><button disabled={submitting||Boolean(message)} className="min-h-12 rounded-[12px] bg-brand px-6 font-semibold text-white transition-colors hover:bg-brand-hover focus:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 disabled:cursor-not-allowed disabled:opacity-60">{submitting?"Subscribing...":content.primary_cta_label||"Subscribe"}</button></div>
-    {content.consent_text&&<p className={`mt-3 text-xs leading-5 ${light?"text-white/70":"text-grey-50"}`}>{content.consent_text}</p>}{error&&<p id={`popup-error-${campaign.id}`} role="alert" className="mt-2 text-sm font-medium text-rose-600">{error}</p>}{message&&<p role="status" className="mt-2 text-sm font-medium text-emerald-700">{message}</p>}
+    <div className="flex flex-col gap-3 small:flex-row"><input id={`popup-email-${campaign.id}`} type="email" inputMode="email" autoComplete="email" maxLength={254} value={email} onChange={(event)=>{setEmail(event.target.value);if(error)setError("");if(message)setMessage("")}} placeholder="Email address" disabled={locked} aria-invalid={Boolean(error)} aria-describedby={error?`popup-error-${campaign.id}`:undefined} className="min-h-12 flex-1 rounded-[12px] border border-grey-30 bg-white px-5 text-sm text-grey-90 placeholder:text-grey-50 focus:border-brand focus:outline-none focus:ring-4 focus:ring-brand/15 disabled:opacity-60"/><button disabled={locked} className="min-h-12 rounded-[12px] bg-brand px-6 font-semibold text-white transition-colors hover:bg-brand-hover focus:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 disabled:cursor-not-allowed disabled:opacity-60">{submitting?"Subscribing...":content.primary_cta_label||"Subscribe"}</button></div>
+    {content.consent_text&&<p className={`mt-3 text-xs leading-5 ${light?"text-white/70":"text-grey-50"}`}>{content.consent_text}</p>}{error&&<p id={`popup-error-${campaign.id}`} role="alert" className="mt-2 text-sm font-medium text-rose-600">{error}</p>}{message&&<p role="status" className={`mt-2 text-sm font-medium ${messageTone}`}>{message}</p>}
   </form>
   if (campaign.action.type === "none" && !content.secondary_cta_label) return null
   return <div className={`${overlay ? "" : "mt-7"} flex ${editorial?"flex-col small:flex-row small:items-center":"items-center"} gap-2 small:gap-4`}>

@@ -29,10 +29,12 @@ import type {
 } from "@lib/data/account-dashboard"
 import type { FeaturedProductCard } from "@lib/data/featured-products"
 import { subscribeToNewsletter } from "@lib/data/newsletter"
+import { useRecaptchaSubmit } from "@lib/hooks/use-recaptcha-submit"
 import { normalizeEmail, validateEmail } from "@lib/util/storefront-form-validation"
 import { convertToLocale } from "@lib/util/money"
 import { STORE_TIME_ZONE } from "@lib/util/store-time"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import RecaptchaDisclosure from "@modules/common/components/recaptcha-disclosure"
 import Thumbnail from "@modules/products/components/thumbnail"
 
 type OverviewProps = {
@@ -416,14 +418,21 @@ const NewsletterPanel = () => {
   const [email, setEmail] = useState("")
   const [clientError, setClientError] = useState("")
   const formRef = useRef<HTMLFormElement>(null)
+  const captcha = useRecaptchaSubmit("newsletter_subscribe")
+  const isBusy = isPending || captcha.verifying
+  const errorMessage =
+    captcha.verificationError ||
+    clientError ||
+    (state.status === "error" ? state.error : undefined)
 
+  // Each submission returns a new state object, so repeated results still reset the form.
   useEffect(() => {
     if (state.status === "success") {
       setEmail("")
       setClientError("")
       formRef.current?.reset()
     }
-  }, [state.status])
+  }, [state])
 
   return (
     <section className="rounded-lg border border-gray-200 bg-white p-5 shadow-sm">
@@ -447,7 +456,9 @@ const NewsletterPanel = () => {
           if (error) {
             event.preventDefault()
             setClientError(error)
+            return
           }
+          void captcha.onRecaptchaSubmit(event)
         }}
         noValidate
       >
@@ -468,32 +479,41 @@ const NewsletterPanel = () => {
           placeholder="Enter your email"
           disabled={isPending}
           aria-invalid={Boolean(clientError)}
-          aria-describedby={clientError ? "account-newsletter-email-error" : undefined}
+          aria-describedby={errorMessage ? "account-newsletter-email-error" : undefined}
           className={`min-h-11 min-w-0 flex-1 rounded-md border px-3 text-small-regular text-gray-950 outline-none focus:border-[#ff5c0e] disabled:opacity-60 ${
             clientError ? "border-rose-300 bg-rose-50/40" : "border-gray-200"
           }`}
         />
         <button
           type="submit"
-          disabled={isPending}
+          disabled={isBusy}
+          aria-busy={isBusy}
           className="min-h-11 rounded-md bg-[#ff5c0e] px-5 text-small-semi text-white transition-colors hover:bg-[#e6530c] disabled:cursor-not-allowed disabled:opacity-70"
         >
           {isPending ? "Subscribing" : "Subscribe"}
         </button>
       </form>
-      {(clientError || state.status === "error") && (
+      {errorMessage && (
         <p id="account-newsletter-email-error" className="mt-2 text-small-regular text-red-600" role="alert">
-          {clientError || state.error}
+          {errorMessage}
         </p>
       )}
       {state.status === "success" && (
-        <p className="mt-2 text-small-regular text-emerald-700" role="alert">
+        <p
+          className={`mt-2 text-small-regular ${
+            state.result === "already_subscribed"
+              ? "text-gray-700"
+              : "text-emerald-700"
+          }`}
+          role="status"
+        >
           {state.message}
         </p>
       )}
       <p className="mt-3 text-xsmall-regular text-gray-500">
         You can unsubscribe at any time.
       </p>
+      <RecaptchaDisclosure className="mt-2" />
     </section>
   )
 }
