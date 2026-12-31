@@ -238,7 +238,9 @@ export default async function Nav({
                     display: "inline-block",
                   }}
                 />
-                <span>{cmsLayout.header.topbar.language_label}</span>
+                {cmsLayout.header.topbar.language_label && (
+                  <span>{cmsLayout.header.topbar.language_label}</span>
+                )}
               </div>
               <span className="w-px h-3.5 bg-white" />
               <HeaderLink
