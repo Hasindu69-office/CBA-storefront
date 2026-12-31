@@ -9,7 +9,7 @@ export const DOMEX_PROVIDER_ID = "cba-domex_standard"
 /** Customer-facing notice for store pickup; keep wording in one place. */
 export const PICKUP_NEXT_DAY_NOTICE =
   "Store pickup orders are available for collection from the next day, not on the same day the order is placed."
-export const PICKUP_NEXT_DAY_SHORT = "Available for collection from the next day"
+export const PICKUP_NEXT_DAY_SHORT = "Pickup available next day"
 
 const PICKUP_METHOD_NAME = /pickup|pick-up|collection/i
 

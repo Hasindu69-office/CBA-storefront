@@ -1375,14 +1375,14 @@ function DeliveryMethodSelector({
                       !isEligible ||
                       calculationUnavailable
                     }
-                    className={`flex min-h-[76px] items-center gap-4 rounded-md border px-4 text-left transition ${
+                    className={`flex min-h-[76px] items-center gap-3 rounded-md border px-4 py-2.5 text-left xsmall:gap-4 transition ${
                       checked
                         ? "border-brand bg-brand/5"
                         : "border-gray-200 hover:border-brand/60"
                     } disabled:cursor-not-allowed disabled:opacity-60`}
                   >
                     <Radio checked={checked} />
-                    <span className="flex h-9 w-9 items-center justify-center text-[#7b8493]">
+                    <span className="flex h-9 w-6 shrink-0 items-center justify-center text-[#7b8493] xsmall:w-9">
                       {isPickup ? (
                         <MapPin />
                       ) : index === 0 ? (
@@ -1391,32 +1391,47 @@ function DeliveryMethodSelector({
                         <Bolt />
                       )}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-[13px] font-bold text-[#252a33]">
-                        {method.name}
+                    <span className="flex min-w-0 flex-1 flex-col gap-1 xsmall:flex-row xsmall:items-center xsmall:gap-4">
+                      <span className="min-w-0 xsmall:flex-1">
+                        <span className="block text-[13px] font-bold text-[#252a33]">
+                          {method.name}
+                        </span>
+                        <span className="block text-[12px] text-[#6b7280]">
+                          {isPickup ? (
+                            address ? (
+                              <>
+                                {address}
+                                <span className="hidden xsmall:inline">
+                                  {" "}
+                                  ·{" "}
+                                </span>
+                                <span className="block xsmall:inline">
+                                  {PICKUP_NEXT_DAY_SHORT}
+                                </span>
+                              </>
+                            ) : (
+                              "Pickup address unavailable"
+                            )
+                          ) : isTestDelivery ? (
+                            "Test delivery option"
+                          ) : (
+                            "Delivered by Domex"
+                          )}
+                        </span>
                       </span>
-                      <span className="block text-[12px] text-[#6b7280]">
+                      <span
+                        className={`text-[12px] font-bold ${
+                          isFree ? "text-[#25a244]" : "text-[#252a33]"
+                        }`}
+                      >
                         {isPickup
-                          ? address
-                            ? `${address} · ${PICKUP_NEXT_DAY_SHORT}`
-                            : "Pickup address unavailable"
-                          : isTestDelivery
-                          ? "Test delivery option"
-                          : "Delivered by Domex"}
+                          ? "SELF COLLECTION"
+                          : price === undefined
+                          ? "Unavailable"
+                          : isFree
+                          ? "FREE"
+                          : money(price, cart.currency_code)}
                       </span>
-                    </span>
-                    <span
-                      className={`text-[12px] font-bold ${
-                        isFree ? "text-[#25a244]" : "text-[#252a33]"
-                      }`}
-                    >
-                      {isPickup
-                        ? "SELF COLLECTION"
-                        : price === undefined
-                        ? "Unavailable"
-                        : isFree
-                        ? "FREE"
-                        : money(price, cart.currency_code)}
                     </span>
                   </button>
                 )
