@@ -1,6 +1,7 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { getClientIpHeaders } from "@lib/data/client-ip"
 import {
   clearGuestTrackingSessionToken,
   getAuthHeaders,
@@ -127,7 +128,10 @@ export async function guestTrackingLookup(input: {
       code?: string
     }>("/store/cba/v1/order-tracking/lookup", {
       method: "POST",
-      headers: recaptchaHeaders(recaptchaToken),
+      headers: {
+        ...recaptchaHeaders(recaptchaToken),
+        ...(await getClientIpHeaders()),
+      },
       body: {
         order_reference,
         ...(email ? { email } : {}),
@@ -184,7 +188,10 @@ export async function guestTrackingVerify(input: {
       expires_at?: string
     }>("/store/cba/v1/order-tracking/verify", {
       method: "POST",
-      headers: recaptchaHeaders(recaptchaToken),
+      headers: {
+        ...recaptchaHeaders(recaptchaToken),
+        ...(await getClientIpHeaders()),
+      },
       body: { challenge_id, code },
       cache: "no-store",
     })
@@ -352,6 +359,7 @@ export async function establishGuestSessionFromConfirmationToken(
         confirmation_token: confirmationToken.toLowerCase(),
       },
       headers: {
+        ...(await getClientIpHeaders()),
         "Content-Type": "application/json",
       },
       cache: "no-store",

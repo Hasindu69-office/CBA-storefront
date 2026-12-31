@@ -1,6 +1,7 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { getClientIpHeaders } from "@lib/data/client-ip"
 import { RECAPTCHA_FORM_FIELD, recaptchaHeaders } from "@lib/recaptcha"
 import {
   normalizeEmail,
@@ -103,7 +104,10 @@ export async function submitContactInquiry(
       "/store/cba/v1/inquiries/contact",
       {
         method: "POST",
-        headers: recaptchaHeaders(formData.get(RECAPTCHA_FORM_FIELD)),
+        headers: {
+          ...recaptchaHeaders(formData.get(RECAPTCHA_FORM_FIELD)),
+          ...(await getClientIpHeaders()),
+        },
         body,
         cache: "no-store",
       }

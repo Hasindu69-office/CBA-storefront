@@ -4,15 +4,19 @@ import { sdk } from "@lib/config"
 import { RECAPTCHA_FORM_FIELD, recaptchaHeaders } from "@lib/recaptcha"
 import { getLocale } from "@lib/data/locale-actions"
 import { normalizeEmail, validateEmail } from "@lib/util/storefront-form-validation"
+import { getClientIpHeaders } from "@lib/data/client-ip"
+import type { NewsletterSubscribeResult } from "@lib/util/newsletter"
 
 export type NewsletterFormState = {
   status: "idle" | "success" | "error"
+  result?: NewsletterSubscribeResult
   message?: string
   error?: string
 }
 
 type NewsletterResponse = {
   success?: boolean
+  result?: NewsletterSubscribeResult
   message?: string
   error?: {
     message?: string
@@ -40,7 +44,10 @@ export async function subscribeToNewsletter(
       "/store/cba/v1/newsletter/subscriptions",
       {
         method: "POST",
-        headers: recaptchaHeaders(formData.get(RECAPTCHA_FORM_FIELD)),
+        headers: {
+          ...recaptchaHeaders(formData.get(RECAPTCHA_FORM_FIELD)),
+          ...(await getClientIpHeaders()),
+        },
         body: {
           email,
           source: "footer",
@@ -54,6 +61,7 @@ export async function subscribeToNewsletter(
 
     return {
       status: "success",
+      result: response.result,
       message:
         response.message ??
         "If the email address can receive newsletters, a confirmation email will be sent.",
@@ -75,6 +83,7 @@ export async function confirmNewsletter(token: string) {
   try {
     await sdk.client.fetch("/store/cba/v1/newsletter/confirm", {
       method: "POST",
+      headers: await getClientIpHeaders(),
       body: { token },
       cache: "no-store",
     })
@@ -94,6 +103,7 @@ export async function unsubscribeNewsletter(token: string, reason?: string) {
   try {
     await sdk.client.fetch("/store/cba/v1/newsletter/unsubscribe", {
       method: "POST",
+      headers: await getClientIpHeaders(),
       body: { token, reason },
       cache: "no-store",
     })

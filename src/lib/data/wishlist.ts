@@ -1,6 +1,7 @@
 "use server"
 
 import { MEDUSA_BACKEND_URL } from "@lib/config"
+import { getClientIpHeaders } from "@lib/data/client-ip"
 import { getAuthHeaders } from "@lib/data/cookies"
 import { addToCart } from "@lib/data/cart"
 import type { HttpTypes } from "@medusajs/types"
@@ -646,6 +647,7 @@ async function medusaFetch<T = unknown>(
     "content-type": "application/json",
     ...publishableKeyHeader(),
     ...guestCookieHeader(cookieStore.get(WISHLIST_COOKIE_NAME)?.value),
+    ...(await getClientIpHeaders()),
     ...(init.headers ?? {}),
   }
 

@@ -30,6 +30,7 @@ import {
   takeAuthReturnPath,
 } from "./cookies"
 import { retrieveCart, updateCart } from "./cart"
+import { getClientIpHeaders } from "./client-ip"
 import { safeAuthDestination } from "@lib/util/auth-modal"
 import {
   ACCOUNT_PASSWORD_PROVIDERS,
@@ -292,6 +293,7 @@ export async function requestCustomerEmailChange(
       method: "POST",
       headers: {
         ...authHeaders,
+        ...(await getClientIpHeaders()),
         ...publishableKeyHeader(),
         "content-type": "application/json",
         accept: "application/json",
@@ -348,6 +350,7 @@ export async function confirmCustomerEmailChange(
       method: "POST",
       headers: {
         ...authHeaders,
+        ...(await getClientIpHeaders()),
         ...publishableKeyHeader(),
         "content-type": "application/json",
         accept: "application/json",
@@ -408,6 +411,7 @@ export async function updateCustomerPassword(
       method: "POST",
       headers: {
         ...authHeaders,
+        ...(await getClientIpHeaders()),
         ...publishableKeyHeader(),
         "content-type": "application/json",
         accept: "application/json",
@@ -464,7 +468,7 @@ export async function signup(_currentState: AuthActionState, formData: FormData)
   try {
     const { token } = await sdk.client.fetch<{ token: string }>("/auth/customer/emailpass/register", {
       method: "POST", body: { email: customerForm.email, password },
-      headers: recaptchaHeaders(formData.get(RECAPTCHA_FORM_FIELD)), cache: "no-store",
+      headers: { ...recaptchaHeaders(formData.get(RECAPTCHA_FORM_FIELD)), ...(await getClientIpHeaders()) }, cache: "no-store",
     })
 
     const headers = {
@@ -479,7 +483,7 @@ export async function signup(_currentState: AuthActionState, formData: FormData)
 
     const { token: loginToken } = await sdk.client.fetch<{ token: string }>("/auth/customer/emailpass", {
       method: "POST", body: { email: customerForm.email, password },
-      headers: recaptchaHeaders(formData.get(`${RECAPTCHA_FORM_FIELD}_customer_login`)), cache: "no-store",
+      headers: { ...recaptchaHeaders(formData.get(`${RECAPTCHA_FORM_FIELD}_customer_login`)), ...(await getClientIpHeaders()) }, cache: "no-store",
     })
 
     await setAuthToken(loginToken as string)
@@ -511,7 +515,7 @@ export async function login(_currentState: AuthActionState, formData: FormData):
   try {
     await sdk.client.fetch<{ token: string }>("/auth/customer/emailpass", {
       method: "POST", body: { email, password },
-      headers: recaptchaHeaders(formData.get(RECAPTCHA_FORM_FIELD)), cache: "no-store",
+      headers: { ...recaptchaHeaders(formData.get(RECAPTCHA_FORM_FIELD)), ...(await getClientIpHeaders()) }, cache: "no-store",
     })
       .then(async ({ token }) => {
         await setAuthToken(token as string)
@@ -540,7 +544,7 @@ export async function requestPasswordReset(_currentState: AuthActionState, formD
     await sdk.client.fetch("/auth/customer/emailpass/reset-password", {
       method: "POST",
       body: { identifier: email },
-      headers: recaptchaHeaders(formData.get(RECAPTCHA_FORM_FIELD)),
+      headers: { ...recaptchaHeaders(formData.get(RECAPTCHA_FORM_FIELD)), ...(await getClientIpHeaders()) },
       cache: "no-store",
     })
   } catch (error) {
@@ -574,7 +578,7 @@ export async function resetPassword(_currentState: AuthActionState, formData: Fo
   try {
     await sdk.client.fetch("/auth/customer/emailpass/update", {
       method: "POST",
-      headers: { authorization: `Bearer ${token}` },
+      headers: { authorization: `Bearer ${token}`, ...(await getClientIpHeaders()) },
       body: { password },
       cache: "no-store",
     })
@@ -605,17 +609,31 @@ export async function startOAuthLogin(_currentState: unknown, formData: FormData
 
   try {
     await setAuthReturnPath(returnTo)
-    const result = await sdk.auth.login("customer", provider, {
-      callback_url: callbackUrl,
+    // sdk.auth.login cannot send custom headers, which the per-visitor rate limit needs.
+    const result = await sdk.client.fetch<{
+      token?: string
+      location?: string
+      mfa_challenge?: unknown
+      verification_required?: boolean
+    }>(`/auth/customer/${provider}`, {
+      method: "POST",
+      body: { callback_url: callbackUrl },
+      headers: await getClientIpHeaders(),
+      cache: "no-store",
     })
-    if (typeof result === "string") {
-      await setAuthToken(result)
+    if (
+      !result.location &&
+      result.token &&
+      !result.mfa_challenge &&
+      !result.verification_required
+    ) {
+      await setAuthToken(result.token)
       await transferCart().catch((error) => {
         console.error("OAuth login succeeded, but cart transfer failed.", safeServerError(error))
       })
       redirect(localizedPath(returnTo))
     }
-    if (!("location" in result) || !result.location) {
+    if (!result.location) {
       return "This sign-on provider requires additional verification."
     }
     location = result.location
