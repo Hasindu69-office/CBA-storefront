@@ -303,7 +303,7 @@ function normalizeHeaderSettings(settings: CmsSiteSetting[]): HeaderLayoutSettin
         pickObjectSetting(settings, "header", "topbar").delivery_label,
         DEFAULT_HEADER_LAYOUT.topbar.delivery_label
       ),
-      language_label: text(
+      language_label: optionalText(
         pickObjectSetting(settings, "header", "topbar").language_label,
         DEFAULT_HEADER_LAYOUT.topbar.language_label
       ),
@@ -494,6 +494,11 @@ function text(value: unknown, fallback: string) {
 
   const trimmed = value.trim()
   return trimmed ? trimmed : fallback
+}
+
+// Keeps a deliberately blank value; falls back only when it was never set.
+function optionalText(value: unknown, fallback: string) {
+  return typeof value === "string" ? value.trim() : fallback
 }
 
 function imageUrl(value: unknown, fallback: string) {
