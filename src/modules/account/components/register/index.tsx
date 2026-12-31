@@ -114,7 +114,7 @@ const Register = ({ setCurrentView, settings, countryCode, onAuthenticated, retu
           {settings.content.register_title}
         </h1>
       )}
-      <p className={`${showTitle ? "mt-3" : "mt-0"} max-w-[470px] text-[15px] leading-6 text-[#6b6b6b]`}>
+      <p className={`${showTitle ? "mt-3" : "mt-0"} text-[15px] leading-6 text-[#6b6b6b]`}>
         {settings.content.register_description}
       </p>
 
